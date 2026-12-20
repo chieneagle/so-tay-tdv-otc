@@ -675,7 +675,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.2.3';
+const APP_VER = '1.3.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;
