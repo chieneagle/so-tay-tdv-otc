@@ -632,7 +632,7 @@ function restore(f) {
       <p class="m">Thay thế: dùng hoàn toàn dữ liệu trong file. Gộp: giữ dữ liệu hiện có và thêm các mục mới từ file (mục trùng sẽ lấy bản trong file).</p>
       <div class="ctl"><button class="btn" type="button" id="rmg">Gộp</button><button class="btn ghost red" type="button" id="rrp">Thay thế</button></div>`, () => {
       $('#rrp').onclick = () => { const th = S.theme; S = Object.assign(DEF(), d); S.theme = th; save(); closeModal(); render(); toast('Đã khôi phục dữ liệu'); };
-      $('#rmg').onclick = () => { ['ph', 'visits', 'prods', 'orders', 'notes'].forEach(k => { const m = new Map(); (S[k] || []).forEach(x => m.set(x.id, x)); (d[k] || []).forEach(x => m.set(x.id, x)); S[k] = [...m.values()]; }); if (!S.profile.name && d.profile) S.profile = d.profile; save(); closeModal(); render(); toast('Đã gộp dữ liệu'); };
+      $('#rmg').onclick = () => { ['ph', 'visits', 'prods', 'orders', 'notes', 'reps'].forEach(k => { const m = new Map(); (S[k] || []).forEach(x => m.set(x.id, x)); (d[k] || []).forEach(x => m.set(x.id, x)); S[k] = [...m.values()]; }); if (!S.profile.name && d.profile) S.profile = d.profile; if (!S.debts && d.debts) S.debts = d.debts; save(); closeModal(); render(); toast('Đã gộp dữ liệu'); };
     });
   }).catch(() => toast('File không hợp lệ'));
 }
