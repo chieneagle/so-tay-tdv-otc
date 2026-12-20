@@ -242,6 +242,7 @@ function phForm(id) {
     };
   });
 }
+function delProdFile() { const n = S.prods.filter(p => p.src === 'excel').length; S.prods = S.prods.filter(p => p.src !== 'excel'); S.prodFile = null; save(); render(); toast('Đã xóa file và ' + n + ' sản phẩm từ file'); }
 function delPh(id) { S.ph = S.ph.filter(p => p.id !== id); S.visits = S.visits.filter(v => v.pid !== id); save(); closeModal(); render(); toast('Đã xóa nhà thuốc'); }
 function planFor(pid) { goTab('p-sched'); const h = $('#vp'); h.value = pid; $('#vpw input').value = phOf(pid).name; $('#vn').focus(); }
 function phDetail(id) {
@@ -269,6 +270,9 @@ R['p-prod'] = function () {
   $('#p-prod').innerHTML = `
   <div class="kpis"><div class="kpi"><b>${S.prods.length}</b><span>Sản phẩm</span></div><div class="kpi"><b>${new Set(S.prods.map(p => p.group).filter(Boolean)).size}</b><span>Nhóm hàng</span></div><div class="kpi"><b>${promos.length}</b><span>Đang có CTKM</span></div></div>
   <div class="ctl"><button class="btn" type="button" onclick="prodForm()">＋ Thêm sản phẩm</button><button class="btn ghost" type="button" onclick="importDlg('prod')">⬆ Nhập danh mục từ Excel</button></div>
+  ${S.prodFile || S.prods.length ? `<div class="card"><h2>File danh mục</h2>${S.prodFile ? `<p style="margin:0"><b>${esc(S.prodFile.name)}</b></p><p class="m" style="margin:2px 0 0">Tải lên ${new Date(S.prodFile.at).toLocaleString('vi-VN')} · ${S.prods.filter(p => p.src === 'excel').length} sản phẩm từ file</p>` : '<p class="m" style="margin:0">Chưa có file Excel danh mục.</p>'}
+    <div class="ctl">${S.prodFile ? `<button class="btn ghost red" type="button" onclick="confirmTap('pfx',delProdFile)">🗑 Xóa file đã tải</button>` : ''}${S.prods.length ? `<button class="btn ghost red" type="button" onclick="confirmTap('pall',()=>{S.prods=[];S.prodFile=null;save();render();toast('Đã xóa toàn bộ sản phẩm')})">Xóa tất cả sản phẩm</button>` : ''}</div>
+    <p class="m" style="margin:0">Xóa file sẽ gỡ các sản phẩm nhập từ file đó (sản phẩm thêm tay vẫn giữ). Sau đó bấm "Nhập danh mục từ Excel" để tải file mới. Đơn hàng cũ không bị ảnh hưởng.</p></div>` : ''}
   <div class="ctl"><input id="prq" placeholder="Tìm tên, mã, nhóm, CTKM…" value="${esc(prQ)}"></div>
   <div class="card">${L.length ? L.map(p => `<div class="row"><div class="main"><div class="t">${esc(p.name)}</div>
     <div class="m">${esc([p.code, p.unit, p.group].filter(Boolean).join(' · '))}</div>
@@ -671,7 +675,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.2.0';
+const APP_VER = '1.2.3';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;
@@ -716,14 +720,17 @@ function importDlg(kind) {
         $('#imb').innerHTML = `${wb.SheetNames.length > 1 ? `<label class="f" style="margin-top:10px">Sheet<select id="ims">${wb.SheetNames.map(n => `<option ${n === sn ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
           <p class="m">${data.length} dòng dữ liệu. Ghép cột:</p>
           <div class="fgrid">${cfg.fields.map(([k, l]) => `<label class="f">${l}<select data-k="${k}"><option value="">— bỏ qua —</option>${head.map((c, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`).join('')}</div>
+          ${kind === 'prod' && S.prods.some(p => p.src === 'excel') ? '<label class="m" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="imrep" checked> Thay thế danh mục từ file cũ (xóa sản phẩm của file trước)</label>' : ''}
           <div class="ctl"><button class="btn" type="button" id="imgo">Nhập dữ liệu</button></div>`;
         if ($('#ims')) $('#ims').onchange = ev => showSheet(ev.target.value);
         $('#imgo').onclick = () => {
           const M = {}; document.querySelectorAll('#imb select[data-k]').forEach(s => { if (s.value !== '') M[s.dataset.k] = +s.value; });
           if (M.name == null) { toast('Hãy chọn cột tên'); return; }
           const g = (r, k) => M[k] == null ? '' : r[M[k]];
-          const arr = kind === 'ph' ? S.ph : S.prods; const keyOf = x => kind === 'ph' ? norm(x.name) + '|' + norm(x.addr) : (x.code ? 'c:' + norm(x.code) : norm(x.name));
-          const idx = new Map(arr.map(x => [keyOf(x), x])); let add = 0, upd = 0;
+          const keyOf = x => kind === 'ph' ? norm(x.name) + '|' + norm(x.addr) : (x.code ? 'c:' + norm(x.code) : norm(x.name));
+          if (kind === 'prod' && $('#imrep') && $('#imrep').checked) { S.prods = S.prods.filter(p => p.src !== 'excel'); }
+          const arr2 = kind === 'ph' ? S.ph : S.prods;
+          const idx = new Map(arr2.map(x => [keyOf(x), x])); let add = 0, upd = 0;
           data.forEach(r => {
             const name = String(g(r, 'name')).trim(); if (!name) return;
             let o;
@@ -732,8 +739,9 @@ function importDlg(kind) {
             else o = {name, code: String(g(r, 'code')).trim(), unit: String(g(r, 'unit')).trim(), price: numIn(g(r, 'price')), group: String(g(r, 'group')).trim(), promo: String(g(r, 'promo')).trim()};
             const k = keyOf(o), ex = idx.get(k);
             if (ex) { Object.keys(o).forEach(f => { if (o[f] !== '' && o[f] !== 0) ex[f] = o[f]; }); upd++; }
-            else { const n = Object.assign({id: uid(), created: todayS()}, o); arr.push(n); idx.set(k, n); add++; }
+            else { const n = Object.assign({id: uid(), created: todayS()}, o, kind === 'prod' ? {src: 'excel'} : {}); arr2.push(n); idx.set(k, n); add++; }
           });
+          if (kind === 'prod') S.prodFile = {name: f.name, at: Date.now()};
           save(); closeModal(); goTab(kind === 'ph' ? 'p-ph' : 'p-prod'); toast('Đã thêm ' + add + (upd ? ', cập nhật ' + upd : '') + (kind === 'ph' ? ' nhà thuốc' : ' sản phẩm'));
         };
       };
