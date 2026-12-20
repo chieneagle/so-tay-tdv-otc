@@ -98,15 +98,13 @@ function repTQ(D) {
   const td = D.TD[per] || {};
   const trend = D.months.map(m => [mLabel(m).replace('Tháng ', 'T'), tot(m)]);
   const tdm = Object.keys(D.TD).sort();
-  const allComp = D.reps.slice(-4);
-  const labels = []; allComp.forEach(x => x.comp.forEach(([l]) => { if (!labels.includes(l)) labels.push(l); }));
   $('#rpv').innerHTML = `
   <div class="hero-sum"><div style="font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.06em;font-weight:700">${esc(r.tdv)} · ${mLabel(per)}</div>
     <div class="big">${money(cur)}</div><div style="font-size:13px;opacity:.9">Doanh số tháng ${+per.slice(5)} ${pctTxt(cur, pv) != null ? `· <b>${cur >= pv ? '▲' : '▼'} ${Math.abs(pctTxt(cur, pv))}%</b> so với tháng trước` : ''}</div>
     <div class="tiles"><div><b>${td.tdP ?? '–'}</b><span>Điểm Tái đơn · ${moneyS(td.tdV || 0)}</span></div><div><b>${td.mmP ?? '–'}</b><span>Điểm Mở mới · ${moneyS(td.mmV || 0)}</span></div>
     <div><b>${buyers}/${D.K.length}</b><span>KH có đơn tháng này</span></div><div><b>${moneyS(D.months.slice(-6).reduce((s, m) => s + tot(m), 0))}</b><span>Doanh số 6 tháng</span></div></div></div>
   <div class="card"><h2>Chỉ số tuân thủ ${mLabel(per)}</h2><div class="fgrid">${r.comp.map(([l, v]) => { const f = compFlag(l, v); return `<div class="alert ${f}" style="margin:0;cursor:default${f ? '' : ';--k:var(--line)'}"><span style="flex:1">${esc(l)}</span><b>${esc(v)}</b></div>`; }).join('')}</div>
-    ${allComp.length > 1 ? `<h3>So sánh các tháng</h3><div class="scroll"><table><thead><tr><th>Chỉ số</th>${allComp.map(x => `<th class="r">${mShort(x.period)}</th>`).join('')}</tr></thead><tbody>${labels.map(l => `<tr><td>${esc(l)}</td>${allComp.map(x => { const e = x.comp.find(c => c[0] === l); return `<td class="r">${e ? esc(e[1]) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</div>
+</div>
   <div class="card"><h2>Tái đơn & Mở mới theo tháng</h2><div class="scroll"><table><thead><tr><th>Tháng</th><th class="r">Điểm Tái đơn</th><th class="r">DT Tái đơn</th><th class="r">Điểm Mở mới</th><th class="r">DT Mở mới</th></tr></thead>
     <tbody>${tdm.map(m => `<tr><td>${mLabel(m)}</td><td class="r">${D.TD[m].tdP ?? ''}</td><td class="r">${money(D.TD[m].tdV || 0)}</td><td class="r">${D.TD[m].mmP ?? ''}</td><td class="r">${money(D.TD[m].mmV || 0)}</td></tr>`).join('')}</tbody></table></div>
     <h3>Điểm Tái đơn</h3>${bars(tdm.map(m => [mShort(m), D.TD[m].tdP || 0]), v => v, 12)}<h3>Điểm Mở mới</h3>${bars(tdm.map(m => [mShort(m), D.TD[m].mmP || 0]), v => v, 12)}</div>
