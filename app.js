@@ -187,7 +187,7 @@ function download(name, data, type) {
 let phQ = '', phArea = '', phTier = '';
 R['p-ph'] = function () {
   const areas = [...new Set(S.ph.map(p => p.area).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
-  const L = S.ph.filter(p => (!phQ || norm([p.name, p.owner, p.addr, p.area, p.phone, p.note].join(' ')).includes(norm(phQ))) && (!phArea || p.area === phArea) && (!phTier || p.tier === phTier))
+  const L = S.ph.filter(p => (!phQ || norm([p.name, p.code, p.owner, p.addr, p.area, p.phone, p.note].join(' ')).includes(norm(phQ))) && (!phArea || p.area === phArea) && (!phTier || p.tier === phTier))
     .sort((a, b) => (a.area || '').localeCompare(b.area || '', 'vi') || a.name.localeCompare(b.name, 'vi'));
   const m = ym(todayS());
   const sold = new Set(S.orders.filter(o => o.status !== 'cancel' && ym(o.date) === m).map(o => o.pid));
@@ -223,6 +223,7 @@ function phForm(id) {
   const areas = [...new Set(S.ph.map(x => x.area).filter(Boolean))];
   modal(id ? 'Sửa nhà thuốc' : 'Thêm nhà thuốc', `<form id="fp">
     <label class="f full">Tên nhà thuốc *<input id="pn" required value="${esc(p.name)}"></label>
+    <label class="f">Mã khách hàng<input id="pcode" value="${esc(p.code || '')}"></label>
     <label class="f">Chủ nhà thuốc / dược sĩ<input id="po" value="${esc(p.owner)}"></label>
     <label class="f">Số điện thoại<input id="pp" type="tel" value="${esc(p.phone)}"></label>
     <label class="f full">Địa chỉ<input id="pa" value="${esc(p.addr)}"></label>
@@ -235,7 +236,7 @@ function phForm(id) {
   </form>`, () => {
     $('#fp').onsubmit = e => {
       e.preventDefault();
-      const o = {name: $('#pn').value.trim(), owner: $('#po').value.trim(), phone: $('#pp').value.trim(), addr: $('#pa').value.trim(), area: $('#par').value.trim(), route: $('#pr').value, tier: $('#pt').value, dob: $('#pb').value, note: $('#pnote').value.trim()};
+      const o = {name: $('#pn').value.trim(), code: $('#pcode').value.trim(), owner: $('#po').value.trim(), phone: $('#pp').value.trim(), addr: $('#pa').value.trim(), area: $('#par').value.trim(), route: $('#pr').value, tier: $('#pt').value, dob: $('#pb').value, note: $('#pnote').value.trim()};
       if (id) Object.assign(p, o); else S.ph.push(Object.assign({id: uid(), created: todayS()}, o));
       save(); closeModal(); render(); toast('Đã lưu nhà thuốc');
     };
@@ -670,7 +671,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.1.0';
+const APP_VER = '1.2.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;

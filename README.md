@@ -6,6 +6,7 @@ App hỗ trợ công việc hằng ngày của **trình dược viên kênh nhà
 - **Lịch thăm**: thêm lịch viếng thăm nhà thuốc, lập lịch hàng loạt theo tuyến (thứ trong tuần), đánh dấu đã thăm, ghi kết quả, gọi điện, chỉ đường Google Maps, thêm vào Google Lịch, xuất file `.ics` cho Lịch iPhone.
 - **Nhà thuốc**: hồ sơ (chủ NT, SĐT, địa chỉ, khu vực, tuyến, hạng A/B/C/D, ngày sinh), tìm kiếm và lọc, nút gọi/Zalo/bản đồ, lịch sử đơn hàng và viếng thăm, nhắc sinh nhật, nhập danh sách từ Excel.
 - **Đơn hàng**: tạo đơn từ danh mục sản phẩm (hiện CTKM khi chọn), chiết khấu từng dòng và cả đơn, trạng thái đơn, gửi đơn qua Zalo/tin nhắn, xuất Excel.
+- **Báo cáo DS**: tải file báo cáo chỉ số TDV hằng tháng (PDF hoặc Excel) → chỉ số tuân thủ, điểm và doanh thu Tái đơn/Mở mới, doanh số theo khách hàng, sản phẩm, tuyến MCP; gợi ý khách chưa có đơn, khách giảm doanh số, sản phẩm cần tái đơn; đồng bộ khách hàng vào danh sách nhà thuốc.
 - **Sản phẩm**: danh mục (mã, quy cách, giá, nhóm, CTKM), nhập từ Excel.
 - **Công nợ**: tải file Excel công nợ (tự nhận diện cột), lọc theo trình dược viên trong file, quá hạn mặc định sau 30 ngày kể từ ngày hóa đơn, tuổi nợ, nhắc nợ; kèm công nợ từ đơn hàng tạo trong app.
 - **Ghi chú**: ghi chú theo nhãn (phản hồi NT, đối thủ, thị trường…), việc cần làm có hạn.
@@ -34,3 +35,5 @@ Khi sửa code, tăng `VERSION` trong `sw.js` để thiết bị nhận bản m�
 - `index.html`, `style.css`, `app.js`: giao diện và logic
 - `manifest.webmanifest`, `sw.js`, `icons/`: cấu hình PWA và chạy offline
 - `vendor/xlsx.full.min.js`: thư viện SheetJS (Apache-2.0) đọc/ghi Excel
+- `vendor/pdfjs/`: thư viện PDF.js (Apache-2.0) đọc file báo cáo PDF
+- `report-parse.js`, `rep.js`: đọc và phân tích báo cáo doanh số TDV
