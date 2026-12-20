@@ -12,15 +12,38 @@ const mRange = (per, n) => { const a = []; for (let i = n - 1; i >= 0; i--) a.pu
 const pctTxt = (a, b) => b > 0 ? Math.round((a - b) / b * 100) : null;
 const chg = (a, b) => { const p = pctTxt(a, b); return p == null ? '' : `<span class="pill ${p >= 0 ? 'ok' : 'bad'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span>`; };
 const MCPW = {T2: 1, T3: 2, T4: 3, T5: 4, T6: 5, T7: 6, CN: 0};
-let RV = {tab: 'tq', q: '', mcp: '', sort: 'cur', tdv: null, month: ''};
-/* tháng đang xem: mặc định tháng của báo cáo mới nhất */
-function selPer(D) { return D.months.includes(RV.month) ? RV.month : D.reps[D.reps.length - 1].period; }
+let RV = {tab: 'tq', q: '', mcp: '', sort: 'cur', tdv: null, sel: []};
+/* kỳ đang xem: một hoặc nhiều tháng (mặc định tháng của báo cáo mới nhất) */
+function selMs(D) { const ms = (RV.sel || []).filter(m => D.months.includes(m)).sort(); return ms.length ? ms : [D.reps[D.reps.length - 1].period]; }
+function selPer(D) { const ms = selMs(D); return ms[ms.length - 1]; }
+const isRun = ms => ms.every((m, i) => !i || mAdd(ms[i - 1], 1) === m);
+function prevMs(ms) { return isRun(ms) ? ms.map(m => mAdd(m, -ms.length)) : null; }
+function selLabel(ms) {
+  if (ms.length === 1) return mLabel(ms[0]);
+  if (isRun(ms)) return 'T' + (+ms[0].slice(5)) + (ms[0].slice(0, 4) !== ms[ms.length - 1].slice(0, 4) ? '/' + ms[0].slice(0, 4) : '') + ' – T' + (+ms[ms.length - 1].slice(5)) + '/' + ms[ms.length - 1].slice(0, 4);
+  return ms.length + ' tháng: ' + ms.map(m => 'T' + (+m.slice(5))).join(', ') + '/' + ms[ms.length - 1].slice(0, 4);
+}
+const sumMs = (o, ms) => ms.reduce((a, m) => a + ((o && o[m]) || 0), 0);
+function togMonth(m) { const D = repData(); const cur = selMs(D); const set = new Set(RV.sel && RV.sel.length ? RV.sel : cur); set.has(m) ? set.delete(m) : set.add(m); RV.sel = [...set]; render(); }
+function setRange() { const a = $('#rmf').value, b = $('#rmt').value; if (!a || !b) return; const [x, y] = a <= b ? [a, b] : [b, a]; const D = repData(); RV.sel = D.months.filter(m => m >= x && m <= y); render(); }
+function quickSel(k) { const D = repData(); const last = D.months[D.months.length - 1];
+  if (k === 'year') { const y = selPer(D).slice(0, 4); RV.sel = D.months.filter(m => m.startsWith(y)); }
+  else if (k === 'q') { const per = selPer(D); const q0 = Math.floor((+per.slice(5) - 1) / 3) * 3 + 1; const st = per.slice(0, 4) + '-' + pad(q0); RV.sel = [st, mAdd(st, 1), mAdd(st, 2)].filter(m => D.months.includes(m)); }
+  else if (k === '6') RV.sel = mRange(last, 6).filter(m => D.months.includes(m));
+  else if (k === 'all') RV.sel = D.months.slice();
+  else RV.sel = [];
+  render(); }
 function monthPicker(D) {
-  const per = selPer(D); const has = new Set(D.months); const repM = new Set(D.reps.map(r => r.period));
+  const ms = selMs(D), sel = new Set(ms); const has = new Set(D.months); const repM = new Set(D.reps.map(r => r.period));
   const years = [...new Set(D.months.map(m => m.slice(0, 4)))].sort().reverse();
-  return `<div class="card"><h2>Chọn tháng</h2>${years.map(y => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><b style="width:44px">${y}</b><div class="chips">${Array.from({length: 12}, (_, i) => { const m = y + '-' + pad(i + 1); const ok = has.has(m);
-    return `<button type="button" class="chip ${m === per ? 'on' : ''}" ${ok ? `onclick="RV.month='${m}';render()"` : 'disabled style="opacity:.35;cursor:default"'} title="${ok ? (repM.has(m) ? 'Có doanh số và chỉ số làm việc' : 'Có doanh số') : 'Chưa có dữ liệu'}">T${i + 1}${repM.has(m) ? ' •' : ''}</button>`; }).join('')}</div></div>`).join('')}
-    <p class="m" style="margin:8px 0 0">Dấu • là tháng có đủ chỉ số làm việc (tháng của file báo cáo). Tháng khác chỉ có doanh số lấy từ cột các tháng trước trong báo cáo.</p></div>`;
+  const opt = v => D.months.map(m => `<option value="${m}" ${m === v ? 'selected' : ''}>${mLabel(m)}</option>`).join('');
+  return `<div class="card"><h2>Chọn tháng</h2>
+    <p class="m" style="margin:0 0 4px">Bấm để chọn hoặc bỏ từng tháng (chọn được nhiều tháng). Số liệu sẽ cộng dồn các tháng đã chọn.</p>
+    ${years.map(y => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><b style="width:44px">${y}</b><div class="chips">${Array.from({length: 12}, (_, i) => { const m = y + '-' + pad(i + 1); const ok = has.has(m);
+    return `<button type="button" class="chip ${sel.has(m) ? 'on' : ''}" ${ok ? `onclick="togMonth('${m}')"` : 'disabled style="opacity:.35;cursor:default"'} aria-pressed="${sel.has(m)}">T${i + 1}${repM.has(m) ? ' •' : ''}</button>`; }).join('')}</div></div>`).join('')}
+    <div class="ctl" style="margin-top:10px"><span class="m">Từ</span><select id="rmf">${opt(ms[0])}</select><span class="m">đến</span><select id="rmt">${opt(ms[ms.length - 1])}</select><button class="btn sm" type="button" onclick="setRange()">Chọn khoảng</button></div>
+    <div class="chips"><button type="button" class="chip" onclick="quickSel('q')">Quý</button><button type="button" class="chip" onclick="quickSel('year')">Cả năm</button><button type="button" class="chip" onclick="quickSel('6')">6 tháng gần nhất</button><button type="button" class="chip" onclick="quickSel('all')">Tất cả</button><button type="button" class="chip" onclick="quickSel('')">Về tháng mới nhất</button></div>
+    <p class="m" style="margin:8px 0 0">Đang xem: <b style="color:var(--ink)">${selLabel(ms)}</b>. Dấu • là tháng có chỉ số làm việc (tháng của file báo cáo).</p></div>`;
 }
 
 /* gộp dữ liệu các báo cáo của một TDV (tháng nào lấy theo báo cáo mới nhất có tháng đó) */
@@ -47,6 +70,23 @@ function compFlag(label, val) {
   if (/tre|call<|nghi|phep|khong lam|tra loi sai/.test(l)) return n > 0 ? 'warn' : 'ok';
   if (/da thuc hien|hoan thanh/.test(norm(v))) return 'ok';
   return '';
+}
+/* gộp chỉ số làm việc của nhiều tháng: số đếm cộng lại, tỉ lệ / thời gian TB lấy trung bình, chữ lấy tháng mới nhất */
+function compAgg(reps) {
+  if (reps.length === 1) return reps[0].comp.map(([l, v]) => [l, v, '']);
+  /* cùng chỉ số nhưng tên đổi giữa các tháng (vd "Phép TCHC" → "Ngày nghỉ TCHC", "Call<40% KP" → "Call<50% KP") */
+  const ck = l => norm(l).replace(/^phep tchc/, 'ngay nghi tchc').replace(/call<\d+% ?kp/, 'call<kp');
+  const keys = [], name = {}; reps.forEach(r => r.comp.forEach(([l]) => { const k = ck(l); if (!keys.includes(k)) keys.push(k); name[k] = l; }));
+  return keys.map(k => { const l = name[k];
+    const vals = reps.map(r => (r.comp.find(c => ck(c[0]) === k) || [])[1]).filter(v => v != null && v !== '');
+    const nums = vals.map(v => String(v).trim()).filter(v => /^\(?-?[\d.,]+\)?%?$/.test(v));
+    if (!nums.length || nums.length < vals.length) return [l, vals[vals.length - 1] || '', 'tháng mới nhất'];
+    const pct = nums.some(v => v.includes('%')); const avg = pct || /tgtb|thoi gian|ty le|ti le/.test(norm(l));
+    const n = nums.map(v => (/^\(.*\)$/.test(v) ? -1 : 1) * numIn(v.replace(/[()%]/g, '').replace(',', '.').replace(/\.(?=\d{3})/g, '')));
+    const t = n.reduce((a, b) => a + b, 0);
+    if (avg) { const x = t / n.length; return [l, (pct ? Math.round(x) + '%' : x.toLocaleString('vi-VN', {maximumFractionDigits: 1})), 'TB ' + n.length + ' tháng']; }
+    return [l, String(Math.round(t)), 'cộng ' + n.length + ' tháng'];
+  });
 }
 R['p-rep'] = function () {
   const tdvs = [...new Set((S.reps || []).map(r => r.tdv || '(không tên)'))];
@@ -100,48 +140,53 @@ function repSyncPh() {
 }
 function lastMonths(D, n) { return D.months.slice(-n); }
 function repTQ(D) {
-  const per = selPer(D), prev = mAdd(per, -1); const r = D.reps.find(x => x.period === per); const tdvName = (D.reps[0] || {}).tdv || '';
+  const ms = selMs(D), pm = prevMs(ms), per = ms[ms.length - 1]; const tdvName = (D.reps[0] || {}).tdv || '';
   const tot = m => D.K.reduce((s, k) => s + (k.m[m] || 0), 0);
-  const cur = tot(per), pv = tot(prev);
-  const buyers = D.K.filter(k => k.m[per] > 0).length;
-  const td = D.TD[per] || {};
+  const cur = ms.reduce((a, m) => a + tot(m), 0), pv = pm ? pm.reduce((a, m) => a + tot(m), 0) : 0;
+  const buyers = D.K.filter(k => sumMs(k.m, ms) > 0).length;
+  const tdHas = ms.filter(m => D.TD[m]); const td = {tdP: 0, tdV: 0, mmP: 0, mmV: 0}; tdHas.forEach(m => Object.keys(td).forEach(x => { td[x] += D.TD[m][x] || 0; }));
   const trend = D.months.map(m => [mLabel(m).replace('Tháng ', 'T'), tot(m)]);
-  const tdm = Object.keys(D.TD).sort();
+  const tdm = Object.keys(D.TD).sort(); const selSet = new Set(ms);
+  const reps = D.reps.filter(r => selSet.has(r.period)); const comp = reps.length ? compAgg(reps) : [];
+  const many = ms.length > 1;
   $('#rpv').innerHTML = `
-  <div class="hero-sum"><div style="font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.06em;font-weight:700">${esc(tdvName)} · ${mLabel(per)}</div>
-    <div class="big">${money(cur)}</div><div style="font-size:13px;opacity:.9">Doanh số tháng ${+per.slice(5)} ${pctTxt(cur, pv) != null ? `· <b>${cur >= pv ? '▲' : '▼'} ${Math.abs(pctTxt(cur, pv))}%</b> so với tháng trước` : ''}</div>
-    <div class="tiles"><div><b>${td.tdP ?? '–'}</b><span>Điểm Tái đơn · ${moneyS(td.tdV || 0)}</span></div><div><b>${td.mmP ?? '–'}</b><span>Điểm Mở mới · ${moneyS(td.mmV || 0)}</span></div>
-    <div><b>${buyers}/${D.K.length}</b><span>KH có đơn tháng này</span></div><div><b>${moneyS(D.months.filter(m => m.slice(0, 4) === per.slice(0, 4) && m <= per).reduce((s, m) => s + tot(m), 0))}</b><span>Lũy kế từ đầu năm ${per.slice(0, 4)}</span></div></div></div>
-  <div class="card"><h2>Chỉ số làm việc ${mLabel(per)}</h2>${!r ? `<p class="m" style="margin:0">Chưa có file báo cáo ${mLabel(per).toLowerCase()} nên chưa có chỉ số làm việc. Tải file báo cáo tháng này để xem.</p>` : ''}<div class="fgrid">${(r ? r.comp : []).map(([l, v]) => { const f = compFlag(l, v); return `<div class="alert ${f}" style="margin:0;cursor:default${f ? '' : ';--k:var(--line)'}"><span style="flex:1">${esc(l)}</span><b>${esc(v)}</b></div>`; }).join('')}</div>
+  <div class="hero-sum"><div style="font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.06em;font-weight:700">${esc(tdvName)} · ${esc(selLabel(ms))}</div>
+    <div class="big">${money(cur)}</div><div style="font-size:13px;opacity:.9">Doanh số ${many ? ms.length + ' tháng' : 'tháng ' + (+per.slice(5))} ${pm && pctTxt(cur, pv) != null ? `· <b>${cur >= pv ? '▲' : '▼'} ${Math.abs(pctTxt(cur, pv))}%</b> so với ${many ? ms.length + ' tháng liền trước' : 'tháng trước'}` : ''}</div>
+    <div class="tiles"><div><b>${tdHas.length ? td.tdP : '–'}</b><span>Điểm Tái đơn · ${moneyS(td.tdV)}</span></div><div><b>${tdHas.length ? td.mmP : '–'}</b><span>Điểm Mở mới · ${moneyS(td.mmV)}</span></div>
+    <div><b>${buyers}/${D.K.length}</b><span>KH có đơn trong kỳ</span></div>${many ? `<div><b>${moneyS(cur / ms.length)}</b><span>Trung bình mỗi tháng</span></div>` : `<div><b>${moneyS(D.months.filter(m => m.slice(0, 4) === per.slice(0, 4) && m <= per).reduce((s, m) => s + tot(m), 0))}</b><span>Lũy kế từ đầu năm ${per.slice(0, 4)}</span></div>`}</div>
+    ${many && tdHas.length < ms.length ? `<div style="font-size:12px;opacity:.85;margin-top:8px">Điểm Tái đơn/Mở mới có cho ${tdHas.length}/${ms.length} tháng đã chọn.</div>` : ''}</div>
+  <div class="card"><h2>Chỉ số làm việc ${esc(selLabel(ms))}</h2>${!reps.length ? `<p class="m" style="margin:0">Các tháng đã chọn chưa có file báo cáo nên chưa có chỉ số làm việc. Chọn tháng có dấu • hoặc tải thêm báo cáo.</p>` : many ? `<p class="m" style="margin:0 0 8px">Tổng hợp từ ${reps.length} tháng có báo cáo: ${reps.map(r => 'T' + (+r.period.slice(5))).join(', ')}. Số ngày, số lần được cộng lại; tỉ lệ và thời gian lấy trung bình.</p>` : ''}
+    <div class="fgrid">${comp.map(([l, v, note]) => { const f = compFlag(l, v); return `<div class="alert ${f}" style="margin:0;cursor:default${f ? '' : ';--k:var(--line)'}"><span style="flex:1">${esc(l)}${note && many ? `<br><span class="m" style="font-size:11px">${esc(note)}</span>` : ''}</span><b>${esc(v)}</b></div>`; }).join('')}</div>
 </div>
   <div class="card"><h2>Tái đơn & Mở mới theo tháng</h2><div class="scroll"><table><thead><tr><th>Tháng</th><th class="r">Điểm Tái đơn</th><th class="r">DT Tái đơn</th><th class="r">Điểm Mở mới</th><th class="r">DT Mở mới</th></tr></thead>
-    <tbody>${tdm.map(m => `<tr><td>${mLabel(m)}</td><td class="r">${D.TD[m].tdP ?? ''}</td><td class="r">${money(D.TD[m].tdV || 0)}</td><td class="r">${D.TD[m].mmP ?? ''}</td><td class="r">${money(D.TD[m].mmV || 0)}</td></tr>`).join('')}</tbody></table></div>
+    <tbody>${tdm.map(m => `<tr style="${selSet.has(m) ? 'background:color-mix(in srgb,var(--pri) 12%,transparent);font-weight:700' : ''}"><td>${mLabel(m)}</td><td class="r">${D.TD[m].tdP ?? ''}</td><td class="r">${money(D.TD[m].tdV || 0)}</td><td class="r">${D.TD[m].mmP ?? ''}</td><td class="r">${money(D.TD[m].mmV || 0)}</td></tr>`).join('')}</tbody></table></div>
     <h3>Điểm Tái đơn</h3>${bars(tdm.map(m => [mShort(m), D.TD[m].tdP || 0]), v => v, 12)}<h3>Điểm Mở mới</h3>${bars(tdm.map(m => [mShort(m), D.TD[m].mmP || 0]), v => v, 12)}</div>
   <div class="card"><h2>Doanh số các tháng năm ${per.slice(0, 4)}</h2><div class="scroll"><table><thead><tr><th>Tháng</th><th class="r">Doanh số</th><th class="r">So tháng trước</th><th class="r">KH có đơn</th><th class="r">Điểm Tái đơn</th><th class="r">Điểm Mở mới</th><th class="r">Tỉ lệ ghé thăm</th></tr></thead>
     <tbody>${D.months.filter(m => m.slice(0, 4) === per.slice(0, 4)).map(m => { const rr = D.reps.find(x => x.period === m); const g = rr && rr.comp.find(c => /ghe tham/.test(norm(c[0])) && /ty le|ti le/.test(norm(c[0]))); const t = D.TD[m] || {};
-      return `<tr style="cursor:pointer;${m === per ? 'background:color-mix(in srgb,var(--pri) 12%,transparent);font-weight:700' : ''}" onclick="RV.month='${m}';render()"><td>${mLabel(m)}${rr ? ' •' : ''}</td><td class="r">${money(tot(m))}</td><td class="r">${D.months.includes(mAdd(m, -1)) ? chg(tot(m), tot(mAdd(m, -1))) : ''}</td><td class="r">${D.K.filter(k => k.m[m] > 0).length}</td><td class="r">${t.tdP ?? ''}</td><td class="r">${t.mmP ?? ''}</td><td class="r">${g ? esc(g[1]) : ''}</td></tr>`; }).join('')}
+      return `<tr style="cursor:pointer;${selSet.has(m) ? 'background:color-mix(in srgb,var(--pri) 12%,transparent);font-weight:700' : ''}" onclick="togMonth('${m}')"><td>${mLabel(m)}${rr ? ' •' : ''}</td><td class="r">${money(tot(m))}</td><td class="r">${D.months.includes(mAdd(m, -1)) ? chg(tot(m), tot(mAdd(m, -1))) : ''}</td><td class="r">${D.K.filter(k => k.m[m] > 0).length}</td><td class="r">${t.tdP ?? ''}</td><td class="r">${t.mmP ?? ''}</td><td class="r">${g ? esc(g[1]) : ''}</td></tr>`; }).join('')}
     <tr style="font-weight:700"><td>Cộng</td><td class="r">${money(D.months.filter(m => m.slice(0, 4) === per.slice(0, 4)).reduce((a, m) => a + tot(m), 0))}</td><td colspan="5"></td></tr></tbody></table></div>
-    <p class="m">Bấm một dòng để xem tháng đó.</p>${bars(trend, moneyS, 24)}</div>`;
+    <p class="m">Bấm một dòng để chọn hoặc bỏ tháng đó.</p>${bars(trend, moneyS, 24)}</div>`;
 }
-function khRow(k, per) {
-  const prev = mAdd(per, -1); const six = mRange(per, 6).reduce((s, m) => s + (k.m[m] || 0), 0);
+function khRow(k, ms, pm) {
+  const per = ms[ms.length - 1]; const six = mRange(per, 6).reduce((s, m) => s + (k.m[m] || 0), 0);
   const last = Object.keys(k.m).filter(m => k.m[m] > 0).sort().pop();
-  return {k, cur: k.m[per] || 0, prev: k.m[prev] || 0, six, last, nsp: Object.values(k.sp).filter(s => s.m[per] > 0).length};
+  const nt = ms.reduce((a, m) => a + ((k.tai[m] || []).length), 0), nm = ms.reduce((a, m) => a + ((k.mo[m] || []).length), 0);
+  return {k, cur: sumMs(k.m, ms), prev: pm ? sumMs(k.m, pm) : 0, six, last, nt, nm, nsp: Object.values(k.sp).filter(s => sumMs(s.m, ms) > 0).length};
 }
 function repKH(D) {
-  const per = selPer(D);
+  const ms = selMs(D), pm = prevMs(ms), per = ms[ms.length - 1]; const lb = ms.length > 1 ? 'kỳ chọn' : 'tháng ' + (+per.slice(5));
   const mcps = [...new Set(D.K.map(k => k.mcp))].sort();
-  let L = D.K.filter(k => (!RV.mcp || k.mcp === RV.mcp) && (!RV.q || norm(k.ten + ' ' + k.kh).includes(norm(RV.q)))).map(k => khRow(k, per));
+  let L = D.K.filter(k => (!RV.mcp || k.mcp === RV.mcp) && (!RV.q || norm(k.ten + ' ' + k.kh).includes(norm(RV.q)))).map(k => khRow(k, ms, pm));
   const sorts = {cur: (a, b) => b.cur - a.cur, six: (a, b) => b.six - a.six, ds25: (a, b) => b.k.ds25 - a.k.ds25, down: (a, b) => (a.cur - a.prev) - (b.cur - b.prev), name: (a, b) => a.k.ten.localeCompare(b.k.ten, 'vi')};
   L.sort(sorts[RV.sort] || sorts.cur);
   $('#rpv').innerHTML = `<div class="ctl"><input id="rkq" placeholder="Tìm tên hoặc mã khách hàng" value="${esc(RV.q)}">
     <select id="rkm"><option value="">Tất cả tuyến</option>${mcps.map(m => `<option ${m === RV.mcp ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
-    <select id="rks">${[['cur', 'DS tháng ' + (+per.slice(5)) + ' cao nhất'], ['six', 'DS 6 tháng cao nhất'], ['ds25', 'DS 2025 cao nhất'], ['down', 'Giảm mạnh nhất'], ['name', 'Tên A–Z']].map(([k, l]) => `<option value="${k}" ${RV.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-  <div class="card"><p class="m" style="margin:0 0 4px">${L.length} khách hàng · DS tháng ${+per.slice(5)}: <b>${money(L.reduce((s, x) => s + x.cur, 0))}</b></p>
+    <select id="rks">${[['cur', 'DS ' + lb + ' cao nhất'], ['six', 'DS 6 tháng cao nhất'], ['ds25', 'DS 2025 cao nhất'], ['down', 'Giảm mạnh nhất'], ['name', 'Tên A–Z']].map(([k, l]) => `<option value="${k}" ${RV.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+  <div class="card"><p class="m" style="margin:0 0 4px">${L.length} khách hàng · DS ${esc(selLabel(ms))}: <b>${money(L.reduce((s, x) => s + x.cur, 0))}</b></p>
   ${L.map(x => `<div class="row" style="cursor:pointer" onclick="repKHD('${esc(x.k.kh)}')"><div class="main">
-    <div class="t"><span class="pill">${esc(x.k.mcp)}</span> ${esc(x.k.ten)} ${x.k.tai[per] ? `<span class="pill" style="background:#ffe7a3;color:#0f2530">Tái đơn ${x.k.tai[per].length}</span>` : ''} ${x.k.mo[per] ? `<span class="pill" style="background:#cfe6f7;color:#0f2530">Mở mới ${x.k.mo[per].length}</span>` : ''}</div>
+    <div class="t"><span class="pill">${esc(x.k.mcp)}</span> ${esc(x.k.ten)} ${x.nt ? `<span class="pill" style="background:#ffe7a3;color:#0f2530">Tái đơn ${x.nt}</span>` : ''} ${x.nm ? `<span class="pill" style="background:#cfe6f7;color:#0f2530">Mở mới ${x.nm}</span>` : ''}</div>
     <div class="m">${esc(x.k.kh)} · DS 2024 ${moneyS(x.k.ds24)} · DS 2025 ${moneyS(x.k.ds25)} · 6 tháng ${moneyS(x.six)}</div>
-    <div class="m">Tháng ${+per.slice(5)}: <b style="color:var(--ink)">${money(x.cur)}</b> ${x.cur || x.prev ? chg(x.cur, x.prev) : ''} · ${x.nsp} SP${!x.cur && x.last ? ' · lần mua cuối ' + mLabel(x.last).toLowerCase() : ''}</div></div></div>`).join('') || '<div class="empty">Không có khách hàng.</div>'}</div>`;
+    <div class="m">${ms.length > 1 ? 'Kỳ chọn' : 'Tháng ' + (+per.slice(5))}: <b style="color:var(--ink)">${money(x.cur)}</b> ${pm && (x.cur || x.prev) ? chg(x.cur, x.prev) : ''} · ${x.nsp} SP${!x.cur && x.last ? ' · lần mua cuối ' + mLabel(x.last).toLowerCase() : ''}</div></div></div>`).join('') || '<div class="empty">Không có khách hàng.</div>'}</div>`;
   $('#rkq').oninput = e => { RV.q = e.target.value; const p = e.target.selectionStart; repKH(D); const i = $('#rkq'); i.focus(); i.setSelectionRange(p, p); };
   $('#rkm').onchange = e => { RV.mcp = e.target.value; repKH(D); };
   $('#rks').onchange = e => { RV.sort = e.target.value; repKH(D); };
@@ -167,22 +212,22 @@ function repToOrder(kh) {
   setTimeout(() => miss.forEach(s => { const pr = S.prods.find(x => x.code === s.sp || norm(x.name) === norm(s.tsp)); const q = $('#osq'); if (!q) return; q.value = pr ? pr.name : s.tsp; q.dispatchEvent(new Event('input')); const b = pr ? document.querySelector(`#osl .pitem[data-id="${pr.id}"]`) : document.querySelector('#osl .pitem[data-free]'); if (b) b.click(); }), 50);
 }
 function repSP(D) {
-  const per = selPer(D); const ms = mRange(selPer(D), 6); const P = {};
-  D.K.forEach(k => Object.values(k.sp).forEach(s => { const o = P[s.sp] = P[s.sp] || {tsp: s.tsp, sp: s.sp, cur: 0, six: 0, nb: 0, ever: 0, tai: 0, mo: 0}; if ((k.tai[per] || []).includes(s.tsp)) o.tai++; if ((k.mo[per] || []).includes(s.tsp)) o.mo++; o.cur += s.m[per] || 0; o.six += ms.reduce((a, m) => a + (s.m[m] || 0), 0); if (s.m[per] > 0) o.nb++; if (ms.some(m => s.m[m] > 0)) o.ever++; }));
+  const sel = selMs(D), per = sel[sel.length - 1]; const ms = mRange(per, 6); const P = {}; const lb = sel.length > 1 ? 'kỳ chọn' : 'T' + (+per.slice(5));
+  D.K.forEach(k => Object.values(k.sp).forEach(s => { const o = P[s.sp] = P[s.sp] || {tsp: s.tsp, sp: s.sp, cur: 0, six: 0, nb: 0, ever: 0, tai: 0, mo: 0}; sel.forEach(m => { if ((k.tai[m] || []).includes(s.tsp)) o.tai++; if ((k.mo[m] || []).includes(s.tsp)) o.mo++; }); const c = sumMs(s.m, sel); o.cur += c; o.six += ms.reduce((a, m) => a + (s.m[m] || 0), 0); if (c > 0) o.nb++; if (ms.some(m => s.m[m] > 0)) o.ever++; }));
   const L = Object.values(P).filter(o => o.six > 0 && (!RV.q || norm(o.tsp + ' ' + o.sp).includes(norm(RV.q)))).sort((a, b) => b.cur - a.cur || b.six - a.six);
   $('#rpv').innerHTML = `<div class="ctl"><input id="rsq" placeholder="Tìm sản phẩm" value="${esc(RV.q)}"></div>
-  <div class="card"><h2>Top sản phẩm tháng ${+per.slice(5)}</h2>${bars(L.filter(o => o.cur > 0).map(o => [o.tsp, o.cur]), moneyS, 12)}</div>
-  <div class="card"><div class="scroll"><table><thead><tr><th>Sản phẩm</th><th class="r">Tháng ${+per.slice(5)}</th><th class="r">KH mua T${+per.slice(5)}</th><th class="r">Tái đơn</th><th class="r">Mở mới</th><th class="r">KH mua 6T</th><th class="r">DS 6 tháng</th></tr></thead>
+  <div class="card"><h2>Top sản phẩm ${esc(selLabel(sel))}</h2>${bars(L.filter(o => o.cur > 0).map(o => [o.tsp, o.cur]), moneyS, 12)}</div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Sản phẩm</th><th class="r">DS ${lb}</th><th class="r">KH mua ${lb}</th><th class="r">Tái đơn</th><th class="r">Mở mới</th><th class="r">KH mua 6T đến T${+per.slice(5)}</th><th class="r">DS 6 tháng</th></tr></thead>
   <tbody>${L.map(o => `<tr><td style="white-space:normal;min-width:150px">${esc(o.tsp)}<br><span class="m">${esc(o.sp)}</span></td><td class="r">${moneyS(o.cur)}</td><td class="r">${o.nb}</td><td class="r" style="background:${o.tai ? '#ffe7a3' : ''};color:${o.tai ? '#0f2530' : ''}">${o.tai || ''}</td><td class="r" style="background:${o.mo ? '#cfe6f7' : ''};color:${o.mo ? '#0f2530' : ''}">${o.mo || ''}</td><td class="r">${o.ever}</td><td class="r">${moneyS(o.six)}</td></tr>`).join('')}</tbody></table></div></div>`;
   $('#rsq').oninput = e => { RV.q = e.target.value; const p = e.target.selectionStart; repSP(D); const i = $('#rsq'); i.focus(); i.setSelectionRange(p, p); };
 }
 function repMCP(D) {
-  const per = selPer(D), prev = mAdd(per, -1); const ms = mRange(selPer(D), 6); const G = {};
-  D.K.forEach(k => { const g = G[k.mcp] = G[k.mcp] || {mcp: k.mcp, n: 0, buy: 0, cur: 0, prev: 0, six: 0}; g.n++; if (k.m[per] > 0) g.buy++; g.cur += k.m[per] || 0; g.prev += k.m[prev] || 0; g.six += ms.reduce((a, m) => a + (k.m[m] || 0), 0); });
+  const sel = selMs(D), pm = prevMs(sel), per = sel[sel.length - 1]; const ms = mRange(per, 6); const G = {}; const lb = sel.length > 1 ? 'Kỳ chọn' : 'Tháng ' + (+per.slice(5));
+  D.K.forEach(k => { const g = G[k.mcp] = G[k.mcp] || {mcp: k.mcp, n: 0, buy: 0, cur: 0, prev: 0, six: 0}; g.n++; const c = sumMs(k.m, sel); if (c > 0) g.buy++; g.cur += c; g.prev += pm ? sumMs(k.m, pm) : 0; g.six += ms.reduce((a, m) => a + (k.m[m] || 0), 0); });
   const L = Object.values(G).sort((a, b) => a.mcp.localeCompare(b.mcp));
-  $('#rpv').innerHTML = `<div class="card"><h2>Doanh số tháng ${+per.slice(5)} theo tuyến</h2>${bars(L.map(g => [g.mcp + (MCPW[g.mcp] != null ? ' (' + WD[MCPW[g.mcp]] + ')' : ''), g.cur]), moneyS, 12)}</div>
-  <div class="card"><div class="scroll"><table><thead><tr><th>Tuyến</th><th class="r">Số KH</th><th class="r">KH có đơn</th><th class="r">Tháng ${+per.slice(5)}</th><th class="r">So T${+prev.slice(5)}</th><th class="r">6 tháng</th></tr></thead>
-  <tbody>${L.map(g => `<tr style="cursor:pointer" onclick="RV.tab='kh';RV.mcp='${esc(g.mcp)}';render()"><td><b>${esc(g.mcp)}</b></td><td class="r">${g.n}</td><td class="r">${g.buy} (${Math.round(g.buy / g.n * 100)}%)</td><td class="r">${moneyS(g.cur)}</td><td class="r">${chg(g.cur, g.prev)}</td><td class="r">${moneyS(g.six)}</td></tr>`).join('')}</tbody></table></div><p class="m">Bấm một tuyến để xem danh sách khách hàng.</p></div>`;
+  $('#rpv').innerHTML = `<div class="card"><h2>Doanh số ${esc(selLabel(sel))} theo tuyến</h2>${bars(L.map(g => [g.mcp + (MCPW[g.mcp] != null ? ' (' + WD[MCPW[g.mcp]] + ')' : ''), g.cur]), moneyS, 12)}</div>
+  <div class="card"><div class="scroll"><table><thead><tr><th>Tuyến</th><th class="r">Số KH</th><th class="r">KH có đơn</th><th class="r">${lb}</th><th class="r">So kỳ trước</th><th class="r">6 tháng</th></tr></thead>
+  <tbody>${L.map(g => `<tr style="cursor:pointer" onclick="RV.tab='kh';RV.mcp='${esc(g.mcp)}';render()"><td><b>${esc(g.mcp)}</b></td><td class="r">${g.n}</td><td class="r">${g.buy} (${Math.round(g.buy / g.n * 100)}%)</td><td class="r">${moneyS(g.cur)}</td><td class="r">${pm ? chg(g.cur, g.prev) : ''}</td><td class="r">${moneyS(g.six)}</td></tr>`).join('')}</tbody></table></div><p class="m">Bấm một tuyến để xem danh sách khách hàng.</p></div>`;
 }
 function repGY(D) {
   const per = selPer(D); const p3 = [1, 2, 3].map(i => mAdd(per, -i)); const ms = mRange(selPer(D), 6);
@@ -193,7 +238,7 @@ function repGY(D) {
   const re = []; D.K.forEach(k => Object.values(k.sp).forEach(s => { const n = ms.filter(m => s.m[m] > 0).length; if (n >= 2 && !s.m[per]) re.push({k, s, n, avg: ms.reduce((a, m) => a + (s.m[m] || 0), 0) / n}); }));
   re.sort((a, b) => b.avg - a.avg);
   const blk = (title, sub, arr, f) => `<div class="card"><h2>${title} (${arr.length})</h2><p class="m" style="margin-top:0">${sub}</p>${arr.slice(0, 30).map(f).join('') || '<p class="m">Không có.</p>'}${arr.length > 30 ? `<p class="m">… và ${arr.length - 30} mục khác</p>` : ''}</div>`;
-  $('#rpv').innerHTML =
+  $('#rpv').innerHTML = (selMs(D).length > 1 ? `<p class="m">Gợi ý tính theo tháng cuối của kỳ chọn: <b>${mLabel(per)}</b>.</p>` : '') +
     blk('Khách chưa có đơn tháng ' + (+per.slice(5)), 'Có mua trong 3 tháng trước nhưng tháng này chưa có đơn, xếp theo doanh số trung bình.', lost, k => `<div class="alert bad" onclick="repKHD('${esc(k.kh)}')"><span style="flex:1"><b>${esc(k.ten)}</b> <span class="m">· ${esc(k.mcp)}</span></span><span class="m">TB 3T ${moneyS(avg3(k))}</span></div>`)
     + blk('Khách giảm doanh số', 'Tháng này thấp hơn 70% trung bình 3 tháng trước.', down, k => `<div class="alert warn" onclick="repKHD('${esc(k.kh)}')"><span style="flex:1"><b>${esc(k.ten)}</b> <span class="m">· ${esc(k.mcp)}</span></span><span class="m">${moneyS(k.m[per])} / TB ${moneyS(avg3(k))}</span></div>`)
     + blk('Sản phẩm cần tái đơn', 'Khách đã mua từ 2 tháng trở lên trong 6 tháng nhưng tháng này chưa lấy.', re, x => `<div class="alert info" onclick="repKHD('${esc(x.k.kh)}')"><span style="flex:1"><b>${esc(x.s.tsp)}</b> · ${esc(x.k.ten)}</span><span class="m">${x.n}/6 tháng · TB ${moneyS(x.avg)}</span></div>`)

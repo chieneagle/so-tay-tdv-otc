@@ -1,5 +1,5 @@
 /* Service worker: lưu app vào bộ nhớ đệm để chạy khi không có mạng. Đổi VERSION khi cập nhật app. */
-const VERSION = 'otc-v1.3.0';
+const VERSION = 'otc-v1.4.0';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'rep.js', 'report-parse.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest', 'vendor/xlsx.full.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
