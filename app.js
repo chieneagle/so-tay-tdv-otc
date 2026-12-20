@@ -622,7 +622,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.6.0';
+const APP_VER = '1.7.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;
@@ -708,3 +708,9 @@ setTimeout(() => { if ((S.ph.length + S.orders.length) > 5 && (!S.lastBackup || 
 addEventListener('storage', e => { if (e.key === KEY && e.newValue) { try { S = Object.assign(DEF(), JSON.parse(e.newValue)); render(); } catch (err) {} } });
 
 render();
+
+/* Dữ liệu có sẵn: máy chưa có dữ liệu thì nạp data/seed.json (báo cáo DS đã tải sẵn) */
+if (!localStorage.getItem(KEY)) fetch('data/seed.json', {cache: 'no-store'})
+  .then(r => r.ok ? r.json() : null)
+  .then(d => { if (!d || localStorage.getItem(KEY)) return; S = Object.assign(DEF(), d); save(); render(); toast('Đã nạp sẵn dữ liệu báo cáo bán hàng'); })
+  .catch(() => {});
