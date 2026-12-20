@@ -594,60 +594,7 @@ function monthStats(m) {
   const V = S.visits.filter(v => ym(v.date) === m);
   return {O, V, rev: O.reduce((s, o) => s + orderTotal(o), 0), buyers: new Set(O.map(o => o.pid)), done: V.filter(v => v.done)};
 }
-R['p-sum'] = function () {
-  const t = todayS(); if (!sumM) sumM = ym(t);
-  const months = [...new Set([ym(t), ...S.orders.map(o => ym(o.date)), ...S.visits.map(v => ym(v.date))])].sort().reverse();
-  const st = monthStats(sumM), prev = monthStats(mAdd(sumM, -1));
-  const tg = +S.profile.target || 0; const pct = tg ? Math.round(st.rev / tg * 100) : 0;
-  const ch = prev.rev ? Math.round((st.rev - prev.rev) / prev.rev * 100) : null;
-  // tiến độ theo ngày trong tháng
-  const [yy, mm] = sumM.split('-').map(Number); const dim = new Date(yy, mm, 0).getDate();
-  const dayN = sumM === ym(t) ? +t.slice(8) : (sumM < ym(t) ? dim : 0); const timePct = Math.round(dayN / dim * 100);
-  const prodM = {}, phM = {}, areaM = {}, grpM = {};
-  st.O.forEach(o => { const p = phOf(o.pid); const f = 1 - (o.disc || 0) / 100; phM[p.name] = (phM[p.name] || 0) + orderTotal(o); areaM[p.area || '(chưa có khu vực)'] = (areaM[p.area || '(chưa có khu vực)'] || 0) + orderTotal(o);
-    o.lines.forEach(l => { const v = lineTotal(l) * f; prodM[l.name] = (prodM[l.name] || 0) + v; const g = (S.prods.find(x => x.id === l.pid) || {}).group || '(khác)'; grpM[g] = (grpM[g] || 0) + v; }); });
-  const trend = []; for (let i = 5; i >= 0; i--) { const m = mAdd(sumM, -i); trend.push([mLabel(m).replace('Tháng ', 'T'), monthStats(m).rev]); }
-  const debt = S.orders.reduce((s, o) => s + orderDebt(o), 0) + debtRows().reduce((s, r) => s + r.amt, 0), over = S.orders.filter(o => o.due && o.due < t && orderDebt(o) > 0);
-  const keyNo = S.ph.filter(p => (p.tier === 'A' || p.tier === 'B') && !st.buyers.has(p.id));
-  const bd = upcomingBirthdays(7); const lateTodo = S.notes.filter(n => n.todo && !n.done && n.due && n.due < t);
-  const notVisited = S.ph.filter(p => !S.visits.some(v => v.pid === p.id && v.done && v.date >= addDays(t, -30)));
-  const alerts = [];
-  { const fr = debtRows().filter(r => r.late > 0 && (!S.debtTdv || r.tdv === S.debtTdv)); if (fr.length) alerts.push(['bad', `File công nợ${S.debtTdv ? ' (' + S.debtTdv + ')' : ''}: ${new Set(fr.map(r => r.code || r.c)).size} khách quá hạn, tổng ${moneyS(fr.reduce((s, r) => s + r.amt, 0))}`, 'p-debt']); }
-  if (over.length) alerts.push(['bad', `${over.length} đơn công nợ quá hạn, tổng ${moneyS(over.reduce((s, o) => s + orderDebt(o), 0))}`, 'p-debt']);
-  if (tg && sumM === ym(t) && pct < timePct) alerts.push(['warn', `Doanh số đạt ${pct}% chỉ tiêu, chậm hơn tiến độ thời gian (${timePct}%). Cần thêm ${moneyS(tg - st.rev)}.`, 'p-ord']);
-  if (keyNo.length) alerts.push(['warn', `${keyNo.length} nhà thuốc hạng A/B chưa có đơn trong ${mLabel(sumM).toLowerCase()}: ${keyNo.slice(0, 4).map(p => p.name).join(', ')}${keyNo.length > 4 ? '…' : ''}`, 'p-ph']);
-  if (notVisited.length && S.ph.length) alerts.push(['info', `${notVisited.length} nhà thuốc chưa được thăm trong 30 ngày qua`, 'p-sched']);
-  if (bd.length) alerts.push(['info', `🎂 ${bd.length} sinh nhật trong 7 ngày tới: ${bd.map(b => (b.p.owner || b.p.name) + (b.days ? ' (' + b.days + ' ngày)' : ' (hôm nay)')).join(', ')}`, 'p-ph']);
-  if (lateTodo.length) alerts.push(['bad', `${lateTodo.length} việc cần làm đã quá hạn`, 'p-note']);
-  if (tg && pct >= 100) alerts.push(['ok', `Chúc mừng! Đã đạt ${pct}% chỉ tiêu ${mLabel(sumM).toLowerCase()}.`, '']);
-  $('#p-sum').innerHTML = `
-  <div class="hero-sum"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-    <div><div style="font-size:12px;opacity:.8;text-transform:uppercase;letter-spacing:.08em;font-weight:700">Báo cáo ${S.profile.name ? '· ' + esc(S.profile.name) : ''}</div><div class="big">${money(st.rev)}</div>
-    <div style="font-size:13px;opacity:.9">Doanh số ${mLabel(sumM).toLowerCase()}${ch != null ? ` · <b>${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}%</b> so với tháng trước` : ''}</div></div>
-    <select id="smm">${months.map(m => `<option value="${m}" ${m === sumM ? 'selected' : ''}>${mLabel(m)}</option>`).join('')}</select></div>
-    ${tg ? `<div style="margin-top:10px;font-size:13px">Chỉ tiêu ${money(tg)} · đạt <b>${pct}%</b>${sumM === ym(t) ? ' · thời gian ' + timePct + '%' : ''}</div><div class="prog"><i style="width:${Math.min(pct, 100)}%"></i></div>` : `<div style="margin-top:8px;font-size:12.5px;opacity:.85">Đặt chỉ tiêu tháng ở mục Cài đặt để theo dõi % hoàn thành.</div>`}
-    <div class="tiles"><div><b>${st.O.length}</b><span>Đơn hàng</span></div><div><b>${st.buyers.size}/${S.ph.length}</b><span>NT có đơn (độ phủ ${S.ph.length ? Math.round(st.buyers.size / S.ph.length * 100) : 0}%)</span></div>
-    <div><b>${st.done.length}/${st.V.length}</b><span>Lượt thăm hoàn thành</span></div><div><b>${st.O.length ? moneyS(st.rev / st.O.length) : '0'}</b><span>Giá trị TB/đơn</span></div><div><b>${moneyS(debt)}</b><span>Công nợ hiện tại</span></div></div>
-    <div class="ctl" style="margin-top:12px"><button class="btn sm" style="background:#f2a13b;color:#2b1a00" type="button" onclick="copyReport()">📋 Sao chép báo cáo</button></div></div>
-  ${alerts.length ? `<div class="card"><h2>Cần chú ý</h2>${alerts.map(a => `<div class="alert ${a[0]}" ${a[2] ? `onclick="goTab('${a[2]}')"` : ''}><span>${esc(a[1])}</span></div>`).join('')}</div>` : ''}
-  <div class="card"><h2>Xu hướng 6 tháng</h2>${bars(trend, moneyS, 6)}</div>
-  <div class="card"><h2>Top sản phẩm</h2>${bars(Object.entries(prodM).sort((a, b) => b[1] - a[1]), moneyS)}</div>
-  <div class="card"><h2>Top nhà thuốc</h2>${bars(Object.entries(phM).sort((a, b) => b[1] - a[1]), moneyS)}</div>
-  <div class="card"><h2>Theo khu vực</h2>${bars(Object.entries(areaM).sort((a, b) => b[1] - a[1]), moneyS)}</div>
-  ${Object.keys(grpM).length > 1 ? `<div class="card"><h2>Theo nhóm hàng</h2>${bars(Object.entries(grpM).sort((a, b) => b[1] - a[1]), moneyS)}</div>` : ''}`;
-  $('#smm').onchange = e => { sumM = e.target.value; render(); };
-};
-function copyReport() {
-  const st = monthStats(sumM); const tg = +S.profile.target || 0;
-  const prodM = {}; st.O.forEach(o => o.lines.forEach(l => { prodM[l.name] = (prodM[l.name] || 0) + lineTotal(l) * (1 - (o.disc || 0) / 100); }));
-  const t = ['BÁO CÁO ' + mLabel(sumM).toUpperCase() + (S.profile.name ? ' – ' + S.profile.name : '') + (S.profile.area ? ' – ' + S.profile.area : ''),
-    '• Doanh số: ' + money(st.rev) + (tg ? ' / chỉ tiêu ' + money(tg) + ' (' + Math.round(st.rev / tg * 100) + '%)' : ''),
-    '• Số đơn: ' + st.O.length + ' · NT có đơn: ' + st.buyers.size + '/' + S.ph.length,
-    '• Lượt thăm: ' + st.done.length + '/' + st.V.length + ' hoàn thành',
-    '• Công nợ hiện tại: ' + money(S.orders.reduce((s, o) => s + orderDebt(o), 0) + debtRows().reduce((s, r) => s + r.amt, 0)),
-    'Top sản phẩm:', ...Object.entries(prodM).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v], i) => '  ' + (i + 1) + '. ' + k + ': ' + money(v))].join('\n');
-  copyText(t);
-}
+/* trang Tổng hợp: xem sum.js */
 
 /* ---------- CÀI ĐẶT & DỮ LIỆU ---------- */
 R['p-set'] = function () {
@@ -675,7 +622,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;

@@ -10,7 +10,7 @@ App hỗ trợ công việc hằng ngày của **trình dược viên kênh nhà
 - **Sản phẩm**: danh mục (mã, quy cách, giá, nhóm, CTKM), nhập từ Excel.
 - **Công nợ**: tải file Excel công nợ (tự nhận diện cột), lọc theo trình dược viên trong file, quá hạn mặc định sau 30 ngày kể từ ngày hóa đơn, tuổi nợ, nhắc nợ; kèm công nợ từ đơn hàng tạo trong app.
 - **Ghi chú**: ghi chú theo nhãn (phản hồi NT, đối thủ, thị trường…), việc cần làm có hạn.
-- **Tổng hợp**: doanh số tháng so với chỉ tiêu và tiến độ thời gian, độ phủ nhà thuốc, lượt thăm, top sản phẩm / nhà thuốc / khu vực / nhóm hàng, xu hướng 6 tháng, cảnh báo cần chú ý, sao chép báo cáo.
+- **Tổng hợp**: gom dữ liệu từ Báo cáo DS, Công nợ, Đơn hàng, Lịch thăm, Ghi chú → doanh số (theo báo cáo công ty, hoặc đơn trong app nếu chưa có báo cáo), so chỉ tiêu, lũy kế năm, công nợ và nợ quá hạn, điểm Tái đơn/Mở mới, độ phủ khách hàng, chỉ số làm việc, cảnh báo cần chú ý, sao chép báo cáo tổng hợp.
 - **Cài đặt**: thông tin TDV, chỉ tiêu tháng, sao lưu / khôi phục dữ liệu (file `.json`), giao diện sáng/tối.
 
 ## Dữ liệu
@@ -37,3 +37,4 @@ Khi sửa code, tăng `VERSION` trong `sw.js` để thiết bị nhận bản m�
 - `vendor/xlsx.full.min.js`: thư viện SheetJS (Apache-2.0) đọc/ghi Excel
 - `vendor/pdfjs/`: thư viện PDF.js (Apache-2.0) đọc file báo cáo PDF
 - `report-parse.js`, `rep.js`: đọc và phân tích báo cáo doanh số TDV
+- `sum.js`: trang Tổng hợp
