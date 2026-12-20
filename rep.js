@@ -155,6 +155,7 @@ function repTQ(D) {
     <div class="tiles"><div><b>${tdHas.length ? td.tdP : '–'}</b><span>Điểm Tái đơn · ${moneyS(td.tdV)}</span></div><div><b>${tdHas.length ? td.mmP : '–'}</b><span>Điểm Mở mới · ${moneyS(td.mmV)}</span></div>
     <div><b>${buyers}/${D.K.length}</b><span>KH có đơn trong kỳ</span></div>${many ? `<div><b>${moneyS(cur / ms.length)}</b><span>Trung bình mỗi tháng</span></div>` : `<div><b>${moneyS(D.months.filter(m => m.slice(0, 4) === per.slice(0, 4) && m <= per).reduce((s, m) => s + tot(m), 0))}</b><span>Lũy kế từ đầu năm ${per.slice(0, 4)}</span></div>`}</div>
     ${many && tdHas.length < ms.length ? `<div style="font-size:12px;opacity:.85;margin-top:8px">Điểm Tái đơn/Mở mới có cho ${tdHas.length}/${ms.length} tháng đã chọn.</div>` : ''}</div>
+  <div id="spbox"></div>
   <div class="card"><h2>Chỉ số làm việc ${esc(selLabel(ms))}</h2>${!reps.length ? `<p class="m" style="margin:0">Các tháng đã chọn chưa có file báo cáo nên chưa có chỉ số làm việc. Chọn tháng có dấu • hoặc tải thêm báo cáo.</p>` : many ? `<p class="m" style="margin:0 0 8px">Tổng hợp từ ${reps.length} tháng có báo cáo: ${reps.map(r => 'T' + (+r.period.slice(5))).join(', ')}. Số ngày, số lần được cộng lại; tỉ lệ và thời gian lấy trung bình.</p>` : ''}
     <div class="fgrid">${comp.map(([l, v, note]) => { const f = compFlag(l, v); return `<div class="alert ${f}" style="margin:0;cursor:default${f ? '' : ';--k:var(--line)'}"><span style="flex:1">${esc(l)}${note && many ? `<br><span class="m" style="font-size:11px">${esc(note)}</span>` : ''}</span><b>${esc(v)}</b></div>`; }).join('')}</div>
 </div>
@@ -166,6 +167,7 @@ function repTQ(D) {
       return `<tr style="cursor:pointer;${selSet.has(m) ? 'background:color-mix(in srgb,var(--pri) 12%,transparent);font-weight:700' : ''}" onclick="togMonth('${m}')"><td>${mLabel(m)}${rr ? ' •' : ''}</td><td class="r">${money(tot(m))}</td><td class="r">${D.months.includes(mAdd(m, -1)) ? chg(tot(m), tot(mAdd(m, -1))) : ''}</td><td class="r">${D.K.filter(k => k.m[m] > 0).length}</td><td class="r">${t.tdP ?? ''}</td><td class="r">${t.mmP ?? ''}</td><td class="r">${g ? esc(g[1]) : ''}</td></tr>`; }).join('')}
     <tr style="font-weight:700"><td>Cộng</td><td class="r">${money(D.months.filter(m => m.slice(0, 4) === per.slice(0, 4)).reduce((a, m) => a + tot(m), 0))}</td><td colspan="5"></td></tr></tbody></table></div>
     <p class="m">Bấm một dòng để chọn hoặc bỏ tháng đó.</p>${bars(trend, moneyS, 24)}</div>`;
+  repSP(D, "#spbox");
 }
 function khRow(k, ms, pm) {
   const per = ms[ms.length - 1]; const six = mRange(per, 6).reduce((s, m) => s + (k.m[m] || 0), 0);
@@ -220,11 +222,12 @@ function spAgg(D, sel) {
     sel.forEach(m => { if ((k.tai[m] || []).includes(s.tsp)) o.tai++; if ((k.mo[m] || []).includes(s.tsp)) o.mo++; }); }));
   return Object.values(P).sort((a, b) => b.v - a.v);
 }
-function repSP(D) {
+function repSP(D, target) {
   const sel = selMs(D); const L0 = spAgg(D, sel); const tot = L0.reduce((a, o) => a + o.v, 0);
   const L = L0.filter(o => !RV.q || norm(o.tsp + ' ' + o.sp).includes(norm(RV.q)));
   const show = spAll || RV.q ? L : L.slice(0, 6);
-  $('#rpv').innerHTML = `<div class="card"><h2>Doanh số theo thuốc, ${esc(selLabel(sel))}</h2>
+  const box = target ? $(target) : $('#rpv');
+  box.innerHTML = `<div class="card"><h2>Doanh số theo thuốc, ${esc(selLabel(sel))}</h2>
     <p class="m" style="margin-top:0">Tổng doanh số <b style="color:var(--ink)">${money(tot)}</b> · ${L0.length} thuốc. Bấm vào thẻ thuốc để xem khách hàng đã mua và doanh số từng tháng. Chọn nhiều tháng ở mục Chọn tháng để cộng dồn.</p>
     <input id="rsq" placeholder="Tìm thuốc theo tên hoặc mã" value="${esc(RV.q)}" style="margin-bottom:10px">
     <div class="dcards">${show.map((o, i) => { const c = SPC[L0.indexOf(o) % SPC.length]; const pct = tot ? o.v / tot * 100 : 0; return `<div class="dcard" style="--c:${c}" role="button" tabindex="0" onclick="spDetail('${esc(o.sp)}')" onkeydown="if(event.key==='Enter')spDetail('${esc(o.sp)}')">
@@ -233,8 +236,8 @@ function repSP(D) {
       <div class="dbar"><i style="width:${Math.max(pct, 1.5)}%"></i></div>
       <div class="dmeta"><span>${pct < 1 ? pct.toFixed(1) : Math.round(pct)}% doanh số</span><span>${o.kh} khách hàng</span></div>
       <div class="dmeta">${o.tai ? `<span><b style="color:#a26a00">${o.tai}</b> lượt Tái đơn</span>` : '<span></span>'}${o.mo ? `<span><b style="color:#2f7fc1">${o.mo}</b> lượt Mở mới</span>` : ''}</div></div>`; }).join('') || '<div class="empty">Không có thuốc phù hợp.</div>'}</div>
-    ${!RV.q && L.length > 6 ? `<button class="fold-btn" type="button" onclick="spAll=!spAll;repSP(repData())">${spAll ? 'Thu gọn ▴' : 'Xem thêm ' + (L.length - 6) + ' thuốc ▾'}</button>` : ''}</div>`;
-  $('#rsq').oninput = e => { RV.q = e.target.value; const p = e.target.selectionStart; repSP(D); const i = $('#rsq'); i.focus(); i.setSelectionRange(p, p); };
+    ${!RV.q && L.length > 6 ? `<button class="fold-btn" type="button" onclick="spAll=!spAll;repSP(repData()${target ? `,'${target}'` : ''})">${spAll ? 'Thu gọn ▴' : 'Xem thêm ' + (L.length - 6) + ' thuốc ▾'}</button>` : ''}</div>`;
+  $('#rsq').oninput = e => { RV.q = e.target.value; const p = e.target.selectionStart; repSP(D, target); const i = $('#rsq'); i.focus(); i.setSelectionRange(p, p); };
 }
 function spDetail(sp) {
   const D = repData(); const sel = selMs(D);
