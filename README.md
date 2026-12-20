@@ -1,0 +1,36 @@
+# Sổ tay TDV OTC
+
+App hỗ trợ công việc hằng ngày của **trình dược viên kênh nhà thuốc (OTC)**. Chạy trên máy tính (Chrome, Edge, Safari) và iPhone (cài qua Safari, dạng PWA), dùng được cả khi không có mạng.
+
+## Chức năng
+- **Lịch thăm**: thêm lịch viếng thăm nhà thuốc, lập lịch hàng loạt theo tuyến (thứ trong tuần), đánh dấu đã thăm, ghi kết quả, gọi điện, chỉ đường Google Maps, thêm vào Google Lịch, xuất file `.ics` cho Lịch iPhone.
+- **Nhà thuốc**: hồ sơ (chủ NT, SĐT, địa chỉ, khu vực, tuyến, hạng A/B/C/D, ngày sinh), tìm kiếm và lọc, nút gọi/Zalo/bản đồ, lịch sử đơn hàng và viếng thăm, nhắc sinh nhật, nhập danh sách từ Excel.
+- **Đơn hàng**: tạo đơn từ danh mục sản phẩm (hiện CTKM khi chọn), chiết khấu từng dòng và cả đơn, trạng thái đơn, gửi đơn qua Zalo/tin nhắn, xuất Excel.
+- **Sản phẩm**: danh mục (mã, quy cách, giá, nhóm, CTKM), nhập từ Excel.
+- **Công nợ**: tự tính từ đơn chưa thanh toán đủ, tuổi nợ, nợ quá hạn, thu tiền, soạn tin nhắc nợ.
+- **Ghi chú**: ghi chú theo nhãn (phản hồi NT, đối thủ, thị trường…), việc cần làm có hạn.
+- **Tổng hợp**: doanh số tháng so với chỉ tiêu và tiến độ thời gian, độ phủ nhà thuốc, lượt thăm, top sản phẩm / nhà thuốc / khu vực / nhóm hàng, xu hướng 6 tháng, cảnh báo cần chú ý, sao chép báo cáo.
+- **Cài đặt**: thông tin TDV, chỉ tiêu tháng, sao lưu / khôi phục dữ liệu (file `.json`), giao diện sáng/tối.
+
+## Dữ liệu
+Dữ liệu lưu ngay trên thiết bị (localStorage), không gửi lên máy chủ nào. Để chuyển dữ liệu giữa máy tính và iPhone: **Cài đặt → Sao lưu** ở máy này, rồi **Khôi phục** file đó ở máy kia (chọn *Gộp* hoặc *Thay thế*).
+
+## Chạy thử trên máy tính
+Mở thư mục này bằng một web server tĩnh, ví dụ:
+```
+python3 -m http.server 8000
+```
+rồi vào `http://localhost:8000`.
+
+## Cài lên iPhone
+App cần được đưa lên một địa chỉ web `https` (ví dụ GitHub Pages, Netlify, Cloudflare Pages). Sau đó trên iPhone: mở địa chỉ bằng **Safari → Chia sẻ → Thêm vào MH chính**.
+
+Với GitHub Pages: vào **Settings → Pages**, chọn *Deploy from a branch*, nhánh `main`, thư mục `/ (root)`. (GitHub Pages cho repo riêng tư cần gói GitHub Pro; với tài khoản miễn phí cần để repo ở chế độ public.)
+
+## Cập nhật app
+Khi sửa code, tăng `VERSION` trong `sw.js` để thiết bị nhận bản mới.
+
+## Cấu trúc
+- `index.html`, `style.css`, `app.js`: giao diện và logic
+- `manifest.webmanifest`, `sw.js`, `icons/`: cấu hình PWA và chạy offline
+- `vendor/xlsx.full.min.js`: thư viện SheetJS (Apache-2.0) đọc/ghi Excel
