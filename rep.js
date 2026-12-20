@@ -211,15 +211,49 @@ function repToOrder(kh) {
   const miss = Object.values(k.sp).filter(s => !s.m[per] && ms.filter(m => s.m[m] > 0).length >= 2);
   setTimeout(() => miss.forEach(s => { const pr = S.prods.find(x => x.code === s.sp || norm(x.name) === norm(s.tsp)); const q = $('#osq'); if (!q) return; q.value = pr ? pr.name : s.tsp; q.dispatchEvent(new Event('input')); const b = pr ? document.querySelector(`#osl .pitem[data-id="${pr.id}"]`) : document.querySelector('#osl .pitem[data-free]'); if (b) b.click(); }), 50);
 }
+const SPC = ['#13878f', '#f2a13b', '#7a6ff0', '#21a06b', '#d6453a', '#2f7fc1', '#c2569b', '#8a6d3b'];
+let spAll = false;
+function spAgg(D, sel) {
+  const P = {};
+  D.K.forEach(k => Object.values(k.sp).forEach(s => { const v = sumMs(s.m, sel); if (!v) return;
+    const o = P[s.sp] = P[s.sp] || {sp: s.sp, tsp: s.tsp, v: 0, kh: 0, tai: 0, mo: 0}; o.v += v; o.kh++;
+    sel.forEach(m => { if ((k.tai[m] || []).includes(s.tsp)) o.tai++; if ((k.mo[m] || []).includes(s.tsp)) o.mo++; }); }));
+  return Object.values(P).sort((a, b) => b.v - a.v);
+}
 function repSP(D) {
-  const sel = selMs(D), per = sel[sel.length - 1]; const ms = mRange(per, 6); const P = {}; const lb = sel.length > 1 ? 'kỳ chọn' : 'T' + (+per.slice(5));
-  D.K.forEach(k => Object.values(k.sp).forEach(s => { const o = P[s.sp] = P[s.sp] || {tsp: s.tsp, sp: s.sp, cur: 0, six: 0, nb: 0, ever: 0, tai: 0, mo: 0}; sel.forEach(m => { if ((k.tai[m] || []).includes(s.tsp)) o.tai++; if ((k.mo[m] || []).includes(s.tsp)) o.mo++; }); const c = sumMs(s.m, sel); o.cur += c; o.six += ms.reduce((a, m) => a + (s.m[m] || 0), 0); if (c > 0) o.nb++; if (ms.some(m => s.m[m] > 0)) o.ever++; }));
-  const L = Object.values(P).filter(o => o.six > 0 && (!RV.q || norm(o.tsp + ' ' + o.sp).includes(norm(RV.q)))).sort((a, b) => b.cur - a.cur || b.six - a.six);
-  $('#rpv').innerHTML = `<div class="ctl"><input id="rsq" placeholder="Tìm sản phẩm" value="${esc(RV.q)}"></div>
-  <div class="card"><h2>Top sản phẩm ${esc(selLabel(sel))}</h2>${bars(L.filter(o => o.cur > 0).map(o => [o.tsp, o.cur]), moneyS, 12)}</div>
-  <div class="card"><div class="scroll"><table><thead><tr><th>Sản phẩm</th><th class="r">DS ${lb}</th><th class="r">KH mua ${lb}</th><th class="r">Tái đơn</th><th class="r">Mở mới</th><th class="r">KH mua 6T đến T${+per.slice(5)}</th><th class="r">DS 6 tháng</th></tr></thead>
-  <tbody>${L.map(o => `<tr><td style="white-space:normal;min-width:150px">${esc(o.tsp)}<br><span class="m">${esc(o.sp)}</span></td><td class="r">${moneyS(o.cur)}</td><td class="r">${o.nb}</td><td class="r" style="background:${o.tai ? '#ffe7a3' : ''};color:${o.tai ? '#0f2530' : ''}">${o.tai || ''}</td><td class="r" style="background:${o.mo ? '#cfe6f7' : ''};color:${o.mo ? '#0f2530' : ''}">${o.mo || ''}</td><td class="r">${o.ever}</td><td class="r">${moneyS(o.six)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  const sel = selMs(D); const L0 = spAgg(D, sel); const tot = L0.reduce((a, o) => a + o.v, 0);
+  const L = L0.filter(o => !RV.q || norm(o.tsp + ' ' + o.sp).includes(norm(RV.q)));
+  const show = spAll || RV.q ? L : L.slice(0, 6);
+  $('#rpv').innerHTML = `<div class="card"><h2>Doanh số theo thuốc, ${esc(selLabel(sel))}</h2>
+    <p class="m" style="margin-top:0">Tổng doanh số <b style="color:var(--ink)">${money(tot)}</b> · ${L0.length} thuốc. Bấm vào thẻ thuốc để xem khách hàng đã mua và doanh số từng tháng. Chọn nhiều tháng ở mục Chọn tháng để cộng dồn.</p>
+    <input id="rsq" placeholder="Tìm thuốc theo tên hoặc mã" value="${esc(RV.q)}" style="margin-bottom:10px">
+    <div class="dcards">${show.map((o, i) => { const c = SPC[L0.indexOf(o) % SPC.length]; const pct = tot ? o.v / tot * 100 : 0; return `<div class="dcard" style="--c:${c}" role="button" tabindex="0" onclick="spDetail('${esc(o.sp)}')" onkeydown="if(event.key==='Enter')spDetail('${esc(o.sp)}')">
+      <div class="dtop"><i class="ddot"></i><div class="dname">${esc(o.tsp)}<small>Mã ${esc(o.sp)}</small></div></div>
+      <div class="dnum">${moneyS(o.v)}</div>
+      <div class="dbar"><i style="width:${Math.max(pct, 1.5)}%"></i></div>
+      <div class="dmeta"><span>${pct < 1 ? pct.toFixed(1) : Math.round(pct)}% doanh số</span><span>${o.kh} khách hàng</span></div>
+      <div class="dmeta">${o.tai ? `<span><b style="color:#a26a00">${o.tai}</b> lượt Tái đơn</span>` : '<span></span>'}${o.mo ? `<span><b style="color:#2f7fc1">${o.mo}</b> lượt Mở mới</span>` : ''}</div></div>`; }).join('') || '<div class="empty">Không có thuốc phù hợp.</div>'}</div>
+    ${!RV.q && L.length > 6 ? `<button class="fold-btn" type="button" onclick="spAll=!spAll;repSP(repData())">${spAll ? 'Thu gọn ▴' : 'Xem thêm ' + (L.length - 6) + ' thuốc ▾'}</button>` : ''}</div>`;
   $('#rsq').oninput = e => { RV.q = e.target.value; const p = e.target.selectionStart; repSP(D); const i = $('#rsq'); i.focus(); i.setSelectionRange(p, p); };
+}
+function spDetail(sp) {
+  const D = repData(); const sel = selMs(D);
+  const rows = []; let tsp = '';
+  D.K.forEach(k => { const s = k.sp[sp]; if (!s) return; tsp = s.tsp; const v = sumMs(s.m, sel); if (!v) return;
+    rows.push({k, s, v, tai: sel.some(m => (k.tai[m] || []).includes(s.tsp)), mo: sel.some(m => (k.mo[m] || []).includes(s.tsp))}); });
+  rows.sort((a, b) => b.v - a.v);
+  const tot = rows.reduce((a, r) => a + r.v, 0); const allTot = spAgg(D, sel).reduce((a, o) => a + o.v, 0);
+  const mT = sel.map(m => rows.reduce((a, r) => a + (r.s.m[m] || 0), 0)); const mx = Math.max(...mT, 1);
+  const idx = spAgg(D, sel).findIndex(o => o.sp === sp); const c = SPC[(idx < 0 ? 0 : idx) % SPC.length];
+  modal(tsp || sp, `<div style="--c:${c}"><p class="m" style="margin-top:0">Mã ${esc(sp)} · ${esc(selLabel(sel))} · xếp hạng #${idx + 1} trong ${spAgg(D, sel).length} thuốc</p>
+    <div class="kpis"><div class="kpi" style="--k:${c}"><b>${moneyS(tot)}</b><span>Tổng doanh số</span></div><div class="kpi"><b>${allTot ? (tot / allTot * 100).toFixed(1) : 0}%</b><span>Tỉ trọng doanh số</span></div><div class="kpi"><b>${rows.length}</b><span>Khách hàng mua</span></div><div class="kpi"><b>${rows.length ? moneyS(tot / rows.length) : 0}</b><span>TB mỗi khách</span></div></div>
+    ${sel.length > 1 ? `<h3>Doanh số từng tháng</h3><div style="display:flex;align-items:flex-end;gap:4px;height:110px;border-bottom:1px solid var(--line)">${sel.map((m, i) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:9.5px;color:var(--mut);white-space:nowrap">${mT[i] ? moneyS(mT[i]).replace(' ', '') : ''}</span><i style="display:block;width:75%;max-width:34px;height:${Math.max(mT[i] / mx * 85, mT[i] ? 2 : 0)}px;background:${c};border-radius:5px 5px 1px 1px"></i></div>`).join('')}</div>
+      <div style="display:flex;gap:4px">${sel.map(m => `<span style="flex:1;text-align:center;font-size:11px;color:var(--mut)">${mShort(m)}</span>`).join('')}</div>` : ''}
+    <h3>Khách hàng mua (${rows.length})</h3>
+    <div class="scroll" style="max-height:60vh"><table class="mtab"><thead><tr><th>#</th><th>Khách hàng</th>${sel.map(m => `<th class="r">${mShort(m)}</th>`).join('')}<th class="r">Tổng</th><th class="r">%</th></tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td class="m">${i + 1}</td><td style="white-space:normal;min-width:150px;${r.mo ? 'background:#cfe6f7;color:#0f2530' : r.tai ? 'background:#ffe7a3;color:#0f2530' : ''}"><b>${esc(r.k.ten)}</b><br><span class="m">${esc(r.k.kh)} · ${esc(r.k.mcp)}</span></td>${sel.map(m => `<td class="r">${r.s.m[m] ? money(r.s.m[m]).replace(' đ', '') : ''}</td>`).join('')}<td class="r"><b>${money(r.v).replace(' đ', '')}</b></td><td class="r">${tot ? Math.round(r.v / tot * 100) : 0}%</td></tr>`).join('')}
+    <tr class="mtot" style="font-weight:800"><td></td><td>Tổng cộng</td>${mT.map(v => `<td class="r">${v ? money(v).replace(' đ', '') : ''}</td>`).join('')}<td class="r">${money(tot).replace(' đ', '')}</td><td class="r">100%</td></tr></tbody></table></div>
+    <p class="m">Đơn vị: đồng. <span class="pill" style="background:#ffe7a3;color:#0f2530">Vàng</span> khách Tái đơn thuốc này · <span class="pill" style="background:#cfe6f7;color:#0f2530">Xanh</span> khách Mở mới (lấy lần đầu) trong kỳ.</p></div>`);
 }
 function repMCP(D) {
   const sel = selMs(D), pm = prevMs(sel), per = sel[sel.length - 1]; const ms = mRange(per, 6); const G = {}; const lb = sel.length > 1 ? 'Kỳ chọn' : 'Tháng ' + (+per.slice(5));

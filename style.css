@@ -113,3 +113,14 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .note .tx{white-space:pre-wrap;overflow-wrap:anywhere}
 .install{background:color-mix(in srgb,var(--acc) 14%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}
 .hide{display:none!important}
+.dcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.dcard{position:relative;overflow:hidden;cursor:pointer;border:1px solid var(--line);border-radius:16px;padding:12px 12px 10px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 12%,var(--card)),var(--card) 60%);transition:transform .2s,box-shadow .2s}
+.dcard::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c)}
+.dcard:hover{transform:translateY(-2px);box-shadow:var(--sh)}.dcard:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.dtop{display:flex;gap:8px;align-items:flex-start}.ddot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:5px;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}
+.dname{font-weight:700;font-size:14px;line-height:1.3;min-width:0}.dname small{display:block;font-weight:400;color:var(--mut);font-size:11.5px}
+.dnum{font-size:25px;font-weight:800;margin:6px 0 6px;font-variant-numeric:tabular-nums}
+.dbar{height:7px;border-radius:6px;background:color-mix(in srgb,var(--line) 80%,transparent);overflow:hidden}.dbar i{display:block;height:100%;border-radius:6px;background:var(--c)}
+.dmeta{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--mut);margin-top:5px}
+.fold-btn{display:block;width:100%;margin-top:10px;padding:11px;border-radius:12px;border:1.5px dashed var(--line);background:none;color:var(--pri);font:700 13.5px inherit;font-family:inherit;cursor:pointer}.fold-btn:hover{border-color:var(--pri)}
+.mtab td,.mtab th{font-variant-numeric:tabular-nums}.mtab thead th{position:sticky;top:0;z-index:1}
