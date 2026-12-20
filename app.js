@@ -128,7 +128,7 @@ R['p-sched'] = function () {
       <div class="m">${esc([v.kind, v.note].filter(Boolean).join(' · '))}</div>${p.addr ? `<div class="m">📍 ${esc(p.addr)}</div>` : ''}
       ${v.result ? `<div class="m">✍ Kết quả: ${esc(v.result)}</div>` : ''}
       <div class="acts">${p.phone ? `<a class="btn ghost sm" href="tel:${esc(phone(p.phone))}">📞 Gọi</a>` : ''}${p.addr ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(mapUrl(p))}">🗺 Chỉ đường</a>` : ''}
-      <button class="btn ghost sm" type="button" onclick="orderForm(null,'${v.pid}')">🛒 Tạo đơn</button><button class="btn ghost sm" type="button" onclick="visitResult('${v.id}')">✍ Kết quả</button>
+      <button class="btn ghost sm" type="button" onclick="visitResult('${v.id}')">✍ Kết quả</button>
       <a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(gcal(v, p))}">Google Lịch</a></div></div>
       <button class="del" aria-label="Xóa lịch" onclick="confirmTap('v${v.id}',()=>delV('${v.id}'))">×</button></div>`; }).join('')}</div>`).join('');
 };
@@ -139,7 +139,7 @@ function visitResult(id) {
   modal('Kết quả viếng thăm', `<p class="m" style="margin-top:0">${esc(p.name)} · ${dlabel(v.date)}</p>
     <div class="chips" id="rq">${['Có đơn hàng', 'Hẹn lần sau', 'Đã thu công nợ', 'Đã trưng bày', 'Chủ NT vắng', 'Từ chối'].map(x => `<button type="button" class="chip">${x}</button>`).join('')}</div>
     <textarea id="rt" rows="4" style="margin-top:10px" placeholder="Ghi kết quả, phản hồi của nhà thuốc, đối thủ, tồn kho…">${esc(v.result)}</textarea>
-    <div class="ctl"><button class="btn" type="button" id="rs">Lưu kết quả</button><button class="btn ghost" type="button" onclick="closeModal();orderForm(null,'${v.pid}')">🛒 Tạo đơn hàng</button></div>`, m => {
+    <div class="ctl"><button class="btn" type="button" id="rs">Lưu kết quả</button></div>`, m => {
     m.querySelectorAll('#rq .chip').forEach(c => c.onclick = () => { const ta = $('#rt'); ta.value = (ta.value ? ta.value.trim() + '; ' : '') + c.textContent; });
     $('#rs').onclick = () => { v.result = $('#rt').value.trim(); v.done = true; save(); closeModal(); render(); toast('Đã lưu kết quả'); };
   });
@@ -206,7 +206,7 @@ R['p-ph'] = function () {
       ${debtOf(p.id) > 0 ? `<div class="m" style="color:var(--bad)">Công nợ: ${money(debtOf(p.id))}</div>` : ''}
       <div class="acts">${p.phone ? `<a class="btn ghost sm" href="tel:${esc(phone(p.phone))}">📞 Gọi</a><a class="btn ghost sm" target="_blank" rel="noopener" href="https://zalo.me/${esc(phone(p.phone))}">Zalo</a>` : ''}
       ${p.addr ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(mapUrl(p))}">🗺 Bản đồ</a>` : ''}
-      <button class="btn ghost sm" type="button" onclick="phDetail('${p.id}')">Chi tiết</button><button class="btn ghost sm" type="button" onclick="planFor('${p.id}')">Hẹn lịch</button><button class="btn ghost sm" type="button" onclick="orderForm(null,'${p.id}')">🛒 Đơn</button></div></div>
+      <button class="btn ghost sm" type="button" onclick="phDetail('${p.id}')">Chi tiết</button><button class="btn ghost sm" type="button" onclick="planFor('${p.id}')">Hẹn lịch</button></div></div>
       <button class="del" aria-label="Sửa" style="color:var(--pri);font-size:15px" onclick="phForm('${p.id}')">✎</button></div>`).join('')
     : '<div class="empty">Chưa có nhà thuốc. Bấm "Thêm nhà thuốc" hoặc nhập danh sách từ Excel.</div>'}</div>`;
   $('#phq').oninput = e => { phQ = e.target.value; const pos = e.target.selectionStart; R['p-ph'](); const i = $('#phq'); i.focus(); i.setSelectionRange(pos, pos); };
@@ -253,13 +253,12 @@ function phDetail(id) {
   const byM = {}; O.forEach(o => { byM[ym(o.date)] = (byM[ym(o.date)] || 0) + orderTotal(o); });
   const prodM = {}; O.forEach(o => o.lines.forEach(l => { prodM[l.name] = (prodM[l.name] || 0) + lineTotal(l) * (1 - (o.disc || 0) / 100); }));
   modal(p.name, `<p class="m" style="margin-top:0">${esc([p.owner, p.phone, p.addr].filter(Boolean).join(' · '))}</p>
-    <div class="kpis"><div class="kpi"><b>${moneyS(total)}</b><span>Tổng doanh số</span></div><div class="kpi"><b>${O.length}</b><span>Đơn hàng</span></div><div class="kpi"><b>${moneyS(debtOf(id))}</b><span>Công nợ</span></div><div class="kpi"><b>${V.filter(v => v.done).length}</b><span>Lượt đã thăm</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${moneyS(total)}</b><span>Tổng doanh số</span></div><div class="kpi"><b>${moneyS(debtOf(id))}</b><span>Công nợ</span></div><div class="kpi"><b>${V.filter(v => v.done).length}</b><span>Lượt đã thăm</span></div></div>
     ${Object.keys(byM).length ? `<h3>Doanh số theo tháng</h3>${bars(Object.entries(byM).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6).map(([k, v]) => [mLabel(k), v]), moneyS)}` : ''}
     ${Object.keys(prodM).length ? `<h3>Sản phẩm đã lấy</h3>${bars(Object.entries(prodM).sort((a, b) => b[1] - a[1]), moneyS)}` : ''}
-    <h3>Đơn hàng gần đây</h3>${O.slice(0, 8).map(o => `<div class="row"><div class="main"><div class="t">${dshort(o.date)} · ${money(orderTotal(o))}</div><div class="m">${esc(o.lines.map(l => l.name + ' x' + l.qty).join(', '))}</div></div>${statusPill(o)}</div>`).join('') || '<p class="m">Chưa có đơn.</p>'}
     <h3>Lịch sử viếng thăm</h3>${V.slice(0, 8).map(v => `<div class="row"><div class="main"><div class="t">${dshort(v.date)} · ${esc(v.kind)}</div>${v.result ? `<div class="m">${esc(v.result)}</div>` : ''}</div>${v.done ? '<span class="pill ok">Đã thăm</span>' : '<span class="pill">Chưa thăm</span>'}</div>`).join('') || '<p class="m">Chưa có lịch.</p>'}
     ${p.note ? `<h3>Ghi chú</h3><p>${esc(p.note)}</p>` : ''}
-    <div class="ctl"><button class="btn" type="button" onclick="closeModal();orderForm(null,'${id}')">🛒 Tạo đơn</button><button class="btn ghost" type="button" onclick="closeModal();phForm('${id}')">✎ Sửa</button></div>`);
+    <div class="ctl"><button class="btn" type="button" onclick="closeModal();phForm('${id}')">✎ Sửa</button></div>`);
 }
 
 /* ---------- SẢN PHẨM ---------- */
@@ -272,7 +271,7 @@ R['p-prod'] = function () {
   <div class="ctl"><button class="btn" type="button" onclick="prodForm()">＋ Thêm sản phẩm</button><button class="btn ghost" type="button" onclick="importDlg('prod')">⬆ Nhập danh mục từ Excel</button></div>
   ${S.prodFile || S.prods.length ? `<div class="card"><h2>File danh mục</h2>${S.prodFile ? `<p style="margin:0"><b>${esc(S.prodFile.name)}</b></p><p class="m" style="margin:2px 0 0">Tải lên ${new Date(S.prodFile.at).toLocaleString('vi-VN')} · ${S.prods.filter(p => p.src === 'excel').length} sản phẩm từ file</p>` : '<p class="m" style="margin:0">Chưa có file Excel danh mục.</p>'}
     <div class="ctl">${S.prodFile ? `<button class="btn ghost red" type="button" onclick="confirmTap('pfx',delProdFile)">🗑 Xóa file đã tải</button>` : ''}${S.prods.length ? `<button class="btn ghost red" type="button" onclick="confirmTap('pall',()=>{S.prods=[];S.prodFile=null;save();render();toast('Đã xóa toàn bộ sản phẩm')})">Xóa tất cả sản phẩm</button>` : ''}</div>
-    <p class="m" style="margin:0">Xóa file sẽ gỡ các sản phẩm nhập từ file đó (sản phẩm thêm tay vẫn giữ). Sau đó bấm "Nhập danh mục từ Excel" để tải file mới. Đơn hàng cũ không bị ảnh hưởng.</p></div>` : ''}
+    <p class="m" style="margin:0">Xóa file sẽ gỡ các sản phẩm nhập từ file đó (sản phẩm thêm tay vẫn giữ). Sau đó bấm "Nhập danh mục từ Excel" để tải file mới.</p></div>` : ''}
   <div class="ctl"><input id="prq" placeholder="Tìm tên, mã, nhóm, CTKM…" value="${esc(prQ)}"></div>
   <div class="card">${L.length ? L.map(p => `<div class="row"><div class="main"><div class="t">${esc(p.name)}</div>
     <div class="m">${esc([p.code, p.unit, p.group].filter(Boolean).join(' · '))}</div>
@@ -622,7 +621,7 @@ R['p-set'] = function () {
   moneyInput($('#stg'));
   $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.7.0';
+const APP_VER = '1.8.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;

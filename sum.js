@@ -90,7 +90,7 @@ R['p-sum'] = function () {
     ${X.td ? `<div class="kpis" style="margin-bottom:8px"><div class="kpi"><b>${X.td.tdP}</b><span>Điểm Tái đơn · ${moneyS(X.td.tdV)}</span></div><div class="kpi"><b>${X.td.mmP}</b><span>Điểm Mở mới · ${moneyS(X.td.mmV)}</span></div><div class="kpi"><b>${X.custN ? Math.round(X.buyers / X.custN * 100) : 0}%</b><span>Độ phủ khách hàng</span></div><div class="kpi"><b>${X.buyers ? moneyS(X.rev / X.buyers) : '0'}</b><span>DS TB mỗi khách có đơn</span></div></div>` : ''}
     ${X.rep ? `<h3>Chỉ số làm việc ${mLabel(m)}</h3><div class="fgrid">${X.rep.comp.map(([l, v]) => { const f = compFlag(l, v); return `<div class="alert ${f}" style="margin:0;cursor:default${f ? '' : ';--k:var(--line)'}"><span style="flex:1">${esc(l)}</span><b>${esc(v)}</b></div>`; }).join('')}</div>` : `<p class="m">${mLabel(m)} chưa có file báo cáo nên chưa có chỉ số làm việc.</p>`}
     <h3>Hoạt động trong app ${mLabel(m).toLowerCase()}</h3>
-    <div class="kpis" style="margin-bottom:0"><div class="kpi"><b>${visDone}/${vis.length}</b><span>Lượt thăm hoàn thành</span></div><div class="kpi"><b>${vis.filter(v => v.done && S.orders.some(o => o.pid === v.pid && o.date === v.date && o.status !== 'cancel')).length}</b><span>Lượt thăm có đơn</span></div><div class="kpi"><b>${X.app.O.length}</b><span>Đơn tạo trong app</span></div><div class="kpi"><b>${S.notes.filter(n => n.todo && !n.done).length}</b><span>Việc chưa xong</span></div></div></div>`;
+    <div class="kpis" style="margin-bottom:0"><div class="kpi"><b>${visDone}/${vis.length}</b><span>Lượt thăm hoàn thành</span></div><div class="kpi"><b>${S.notes.filter(n => n.todo && !n.done).length}</b><span>Việc chưa xong</span></div></div></div>`;
   $('#smm').onchange = e => { sumM = e.target.value; sumPicked = true; render(); };
 };
 /* doanh số 12 tháng của năm đang xem, so với năm trước (DS 2025/DS 2024 trong báo cáo) */
@@ -118,7 +118,7 @@ function yearBlock(m, X) {
     ${(() => { let acc = 0; return rows.map((r, i) => { acc += r.ok ? r.v : 0; const pv = i ? rows[i - 1] : null;
       return `<tr style="cursor:pointer;${r.x === m ? 'background:color-mix(in srgb,var(--pri) 12%,transparent);font-weight:700' : ''}" onclick="sumM='${r.x}';sumPicked=true;render()"><td>${mLabel(r.x)}</td><td class="r">${r.ok ? money(r.v) : '<span class="m">–</span>'}</td><td class="r">${r.ok && pv && pv.ok && pv.v ? chg(r.v, pv.v) : ''}</td><td class="r">${r.ok ? moneyS(acc) : ''}</td>${tg ? `<td class="r">${r.ok ? Math.round(r.v / tg * 100) + '%' : ''}</td>` : ''}</tr>`; }).join(''); })()}
     <tr style="font-weight:800"><td>Cả năm ${y}</td><td class="r">${money(tot)}</td><td></td><td></td>${tg ? `<td class="r">${Math.round(tot / (tg * 12) * 100)}%</td>` : ''}</tr></tbody></table></div>
-    <p class="m">Bấm vào cột hoặc dòng để xem tháng đó. ${D ? 'Tháng có báo cáo lấy theo báo cáo công ty, tháng khác lấy theo đơn tạo trong app.' : 'Số liệu theo đơn tạo trong app.'}</p>`;
+    <p class="m">Bấm vào cột hoặc dòng để xem tháng đó. ${D ? 'Số liệu lấy theo báo cáo công ty.' : 'Hãy tải báo cáo DS để xem doanh số.'}</p>`;
 }
 function copyReport() {
   const m = sumM, X = sumCollect(m); const tg = +S.profile.target || 0;
