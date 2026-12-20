@@ -410,31 +410,137 @@ function exportOrders() {
 }
 
 /* ---------- CÔNG NỢ ---------- */
+/* Công nợ từ file Excel (theo khách hàng, hóa đơn, trình dược viên) + công nợ từ đơn hàng tạo trong app.
+   Quá hạn: quá ngày hạn thanh toán; nếu file không có cột hạn thì hạn = ngày hóa đơn + số ngày được nợ (mặc định 30). */
+const termDays = () => { const n = parseInt(S.profile.term, 10); return Number.isFinite(n) ? n : 30; };
+let dbQ = '';
+function debtRows() {
+  const t = todayS(); const k = termDays();
+  return ((S.debts && S.debts.rows) || []).filter(r => !r.done && r.amt > 0).map(r => {
+    const due = r.due || (r.date ? addDays(r.date, k) : '');
+    const late = due ? Math.round((new Date(t + 'T00:00:00') - new Date(due + 'T00:00:00')) / 864e5) : 0;
+    return Object.assign({}, r, {dueX: due, late});
+  });
+}
+const AGE = [['Trong hạn', 'var(--ok)', l => l <= 0], ['Quá hạn 1–30 ngày', 'var(--acc)', l => l > 0 && l <= 30], ['Quá hạn 31–60 ngày', '#e8792f', l => l > 30 && l <= 60], ['Quá hạn > 60 ngày', 'var(--bad)', l => l > 60]];
+function ageBar(items) {
+  const v = AGE.map(a => items.filter(x => a[2](x.late)).reduce((s, x) => s + x.amt, 0));
+  if (!v.some(Boolean)) return '';
+  return `<div style="display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px">${AGE.map((a, i) => v[i] ? `<i style="display:block;flex:${v[i]};background:${a[1]}"></i>` : '').join('')}</div>
+    <div class="chips" style="margin-top:8px;gap:6px 14px">${AGE.map((a, i) => `<span class="m"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${a[1]}"></i> ${a[0]}: <b>${moneyS(v[i])}</b></span>`).join('')}</div>`;
+}
 R['p-debt'] = function () {
-  const t = todayS();
+  const t = todayS(); const k = termDays();
+  const all = debtRows();
+  const tdvs = [...new Set(all.map(r => r.tdv).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
+  if (S.debtTdv && !tdvs.includes(S.debtTdv)) S.debtTdv = '';
+  const rows = all.filter(r => (!S.debtTdv || r.tdv === S.debtTdv) && (!dbQ || norm([r.c, r.code, r.inv, r.addr].join(' ')).includes(norm(dbQ))));
+  const tot = rows.reduce((s, r) => s + r.amt, 0); const ov = rows.filter(r => r.late > 0); const ovT = ov.reduce((s, r) => s + r.amt, 0);
+  const soon = rows.filter(r => r.late > -7 && r.late <= 0);
+  const byC = {}; rows.forEach(r => { const key = r.code || norm(r.c); const g = byC[key] = byC[key] || {c: r.c, code: r.code, tdv: r.tdv, addr: r.addr, phone: r.phone, sum: 0, over: 0, max: -1e9, list: []}; g.sum += r.amt; if (r.late > 0) g.over += r.amt; g.max = Math.max(g.max, r.late); g.list.push(r); });
+  const G = Object.values(byC).sort((a, b) => b.over - a.over || b.sum - a.sum);
+  const f = S.debts;
+  // công nợ từ đơn hàng trong app
   const O = S.orders.filter(o => orderDebt(o) > 0);
-  const tot = O.reduce((s, o) => s + orderDebt(o), 0);
-  const over = O.filter(o => o.due && o.due < t); const overT = over.reduce((s, o) => s + orderDebt(o), 0);
-  const soon = O.filter(o => o.due && o.due >= t && o.due <= addDays(t, 7));
-  const byP = {}; O.forEach(o => { const k = o.pid; byP[k] = byP[k] || {pid: k, sum: 0, over: 0, list: []}; byP[k].sum += orderDebt(o); if (o.due && o.due < t) byP[k].over += orderDebt(o); byP[k].list.push(o); });
-  const G = Object.values(byP).sort((a, b) => b.over - a.over || b.sum - a.sum);
-  const age = [[0, 'Trong hạn', 'var(--ok)'], [1, '1–30 ngày', 'var(--acc)'], [31, '31–60 ngày', '#e8792f'], [61, '> 60 ngày', 'var(--bad)']];
-  const ageV = age.map(() => 0); O.forEach(o => { const d = o.due ? Math.round((new Date(t) - new Date(o.due)) / 864e5) : 0; let k = 0; age.forEach((a, i) => { if (d >= a[0] && (i > 0 || d <= 0)) k = i; }); if (d <= 0) k = 0; ageV[k] += orderDebt(o); });
+  const oT = O.reduce((s, o) => s + orderDebt(o), 0);
+  const byP = {}; O.forEach(o => { const g = byP[o.pid] = byP[o.pid] || {pid: o.pid, sum: 0, over: 0, list: []}; g.sum += orderDebt(o); if (o.due && o.due < t) g.over += orderDebt(o); g.list.push(o); });
+  const GP = Object.values(byP).sort((a, b) => b.over - a.over || b.sum - a.sum);
   $('#p-debt').innerHTML = `
-  <div class="kpis"><div class="kpi"><b>${moneyS(tot)}</b><span>Tổng công nợ</span></div><div class="kpi" style="--k:var(--bad)"><b style="color:var(--bad)">${moneyS(overT)}</b><span>Quá hạn (${over.length} đơn)</span></div><div class="kpi"><b>${soon.length}</b><span>Đến hạn 7 ngày tới</span></div><div class="kpi"><b>${G.length}</b><span>Nhà thuốc còn nợ</span></div></div>
-  ${tot ? `<div class="card"><h2>Tuổi nợ</h2><div style="display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px">${age.map((a, i) => ageV[i] ? `<i style="display:block;flex:${ageV[i]};background:${a[2]}"></i>` : '').join('')}</div>
-    <div class="chips" style="margin-top:8px">${age.map((a, i) => `<span class="m"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${a[2]}"></i> ${a[1]}: <b>${moneyS(ageV[i])}</b></span>`).join('')}</div></div>` : ''}
-  <div class="card"><h2>Theo nhà thuốc</h2>${G.length ? G.map(g => { const p = phOf(g.pid); return `<div class="row"><div class="main">
+  <div class="card"><h2>File công nợ</h2>
+    ${f ? `<p style="margin:0"><b>${esc(f.name)}</b></p><p class="m" style="margin:2px 0 0">Tải lên ${new Date(f.at).toLocaleString('vi-VN')} · ${f.rows.length} dòng · ${tdvs.length} trình dược viên</p>`
+      : '<p class="m" style="margin:0">Chưa có file. Tải file Excel công nợ (xuất từ phần mềm kế toán / NPP) để theo dõi theo khách hàng và theo trình dược viên.</p>'}
+    <div class="ctl"><button class="btn" type="button" onclick="debtImport()">⬆ ${f ? 'Tải file mới' : 'Tải file Excel công nợ'}</button>${f ? `<button class="btn ghost red" type="button" onclick="confirmTap('dbx',()=>{S.debts=null;save();render()})">Xóa file</button>` : ''}</div>
+    <p class="m" style="margin:0">Quá hạn tính sau <b>${k} ngày</b> kể từ ngày hóa đơn (nếu file không có cột hạn thanh toán). Đổi số ngày ở mục Cài đặt.</p></div>
+  ${f ? `
+  <div class="card"><h2>Trình dược viên</h2>
+    <select id="dbt" aria-label="Chọn trình dược viên"><option value="">Tất cả trình dược viên (${all.length} hóa đơn)</option>${tdvs.map(x => `<option ${x === S.debtTdv ? 'selected' : ''} value="${esc(x)}">${esc(x)} (${all.filter(r => r.tdv === x).length})</option>`).join('')}</select>
+    ${!tdvs.length ? '<p class="m">File chưa có cột trình dược viên (hoặc chưa ghép cột). Bấm "Tải file mới" để chọn cột.</p>' : ''}</div>
+  <div class="kpis"><div class="kpi"><b>${moneyS(tot)}</b><span>Tổng công nợ</span></div><div class="kpi" style="--k:var(--bad)"><b style="color:var(--bad)">${moneyS(ovT)}</b><span>Quá hạn (${ov.length} HĐ)</span></div><div class="kpi"><b>${G.filter(g => g.over > 0).length}/${G.length}</b><span>Khách quá hạn / có nợ</span></div><div class="kpi"><b>${soon.length}</b><span>HĐ đến hạn 7 ngày tới</span></div></div>
+  ${tot ? `<div class="card"><h2>Tuổi nợ</h2>${ageBar(rows)}</div>` : ''}
+  <div class="ctl"><input id="dbq" placeholder="Tìm khách hàng, mã KH, số hóa đơn…" value="${esc(dbQ)}"><button class="btn ghost sm" type="button" onclick="copyDebtList()">📋 Sao chép danh sách quá hạn</button></div>
+  <div class="card"><h2>Theo khách hàng${S.debtTdv ? ' · ' + esc(S.debtTdv) : ''}</h2>${G.length ? G.map((g, gi) => `<div class="row"><div class="main">
+    <div class="t">${esc(g.c)} ${g.over > 0 ? `<span class="pill bad">Quá hạn ${moneyS(g.over)} · ${g.max} ngày</span>` : '<span class="pill ok">Trong hạn</span>'}</div>
+    <div class="m">${esc([g.code, !S.debtTdv ? g.tdv : '', g.addr].filter(Boolean).join(' · '))}</div>
+    <div class="m">Còn nợ <b style="color:var(--ink)">${money(g.sum)}</b> · ${g.list.length} hóa đơn</div>
+    <details style="margin-top:4px"><summary class="m">Xem hóa đơn</summary>${g.list.sort((a, b) => b.late - a.late).map(r => `<div class="m" style="padding:4px 0;border-top:1px dashed var(--line)">${r.inv ? 'HĐ ' + esc(r.inv) + ' · ' : ''}${r.date ? dshort(r.date) + ' · ' : ''}<b style="color:var(--ink)">${money(r.amt)}</b>${r.dueX ? ' · hạn ' + dshort(r.dueX) : ''} ${r.late > 0 ? `<span class="pill bad">quá ${r.late} ngày</span>` : r.dueX ? `<span class="pill">còn ${-r.late} ngày</span>` : ''}
+      <button class="btn ghost sm" type="button" style="padding:2px 8px" onclick="debtDone('${r.id}')">Đã thu</button></div>`).join('')}</details>
+    <div class="acts">${g.phone ? `<a class="btn ghost sm" href="tel:${esc(phone(g.phone))}">📞 ${esc(g.phone)}</a>` : ''}<button class="btn ghost sm" type="button" onclick="debtRemindX(${gi})">Nhắc nợ</button></div></div></div>`).join('')
+    : '<div class="empty">Không có công nợ phù hợp.</div>'}</div>` : ''}
+  ${GP.length ? `<div class="card"><h2>Công nợ từ đơn hàng trong app · ${moneyS(oT)}</h2>${GP.map(g => { const p = phOf(g.pid); return `<div class="row"><div class="main">
     <div class="t">${esc(p.name)} ${g.over ? '<span class="pill bad">Quá hạn ' + moneyS(g.over) + '</span>' : ''}</div>
     <div class="m">Còn nợ ${money(g.sum)} · ${g.list.length} đơn</div>
     ${g.list.map(o => `<div class="m">• Đơn ${dshort(o.date)}: ${money(orderDebt(o))}${o.due ? ' – hạn ' + dshort(o.due) : ''}${o.due && o.due < t ? ' ⚠' : ''} <button class="btn ghost sm" type="button" style="padding:2px 8px" onclick="payForm('${o.id}')">Thu</button></div>`).join('')}
-    <div class="acts">${p.phone ? `<a class="btn ghost sm" href="tel:${esc(phone(p.phone))}">📞 Gọi</a>` : ''}<button class="btn ghost sm" type="button" onclick="debtRemind('${g.pid}')">Nhắc nợ</button></div></div></div>`; }).join('')
-    : '<div class="empty">Không có công nợ. Công nợ được tính tự động từ đơn hàng chưa thanh toán đủ.</div>'}</div>`;
+    <div class="acts">${p.phone ? `<a class="btn ghost sm" href="tel:${esc(phone(p.phone))}">📞 Gọi</a>` : ''}<button class="btn ghost sm" type="button" onclick="debtRemind('${g.pid}')">Nhắc nợ</button></div></div></div>`; }).join('')}</div>` : ''}`;
+  _debtG = G;
+  if ($('#dbt')) $('#dbt').onchange = e => { S.debtTdv = e.target.value; save(); render(); };
+  if ($('#dbq')) $('#dbq').oninput = e => { dbQ = e.target.value; const pos = e.target.selectionStart; R['p-debt'](); const i = $('#dbq'); i.focus(); i.setSelectionRange(pos, pos); };
 };
+let _debtG = [];
+function debtDone(id) { const r = S.debts.rows.find(x => x.id === id); if (r) { r.done = true; save(); render(); toast('Đã đánh dấu đã thu. Tải file mới sẽ cập nhật lại theo kế toán.'); } }
+function shareOrCopy(t) { if (navigator.share) navigator.share({text: t}).catch(() => copyText(t)); else copyText(t); }
+function debtRemindX(i) {
+  const g = _debtG[i]; if (!g) return;
+  const t = `Kính gửi nhà thuốc ${g.c},\nEm xin phép nhắc công nợ hiện tại:\n` + g.list.map(r => `- ${r.inv ? 'HĐ ' + r.inv + ' ' : ''}${r.date ? 'ngày ' + dshort(r.date) : ''}: ${money(r.amt)}${r.late > 0 ? ' (quá hạn ' + r.late + ' ngày)' : ''}`).join('\n') + `\nTổng: ${money(g.sum)}.\nEm cảm ơn anh/chị!${S.profile.name ? '\n' + S.profile.name : ''}`;
+  shareOrCopy(t);
+}
+function copyDebtList() {
+  const G = _debtG.filter(g => g.over > 0);
+  if (!G.length) { toast('Không có khách quá hạn'); return; }
+  copyText(`CÔNG NỢ QUÁ HẠN${S.debtTdv ? ' – ' + S.debtTdv : ''} (${dshort(todayS())})\n` + G.map((g, i) => `${i + 1}. ${g.c}: quá hạn ${money(g.over)} / tổng ${money(g.sum)}, lâu nhất ${g.max} ngày`).join('\n') + `\nTổng quá hạn: ${money(G.reduce((s, g) => s + g.over, 0))}`);
+}
+const DEBT_F = [['c', 'Tên khách hàng *', /ten (khach hang|kh|nha thuoc|nt|don vi|doi tuong)|khach hang|nha thuoc|doi tuong|ten don vi/],
+  ['code', 'Mã khách hàng', /ma (khach hang|kh|nt|doi tuong|don vi)|^ma$/],
+  ['inv', 'Số hóa đơn / chứng từ', /so (hoa don|hd|chung tu|ct)|hoa don|chung tu|so phieu/],
+  ['date', 'Ngày hóa đơn', /ngay (hoa don|hd|chung tu|ct|xuat|ban|giao)|^ngay$/],
+  ['due', 'Hạn thanh toán', /han (thanh toan|tt|no)|ngay (den han|het han)|den han/],
+  ['amt', 'Số tiền còn nợ *', /con (no|lai|phai thu)|so du|du no|cong no|no cuoi|phai thu|so tien no/],
+  ['tot', 'Số tiền hóa đơn (nếu không có cột còn nợ)', /tong (tien|cong)|thanh tien|so tien|gia tri|phat sinh/],
+  ['paid', 'Đã thanh toán', /da (thu|tra|thanh toan)|thanh toan|tien thu/],
+  ['tdv', 'Trình dược viên', /trinh duoc vien|\btdv\b|nhan vien|nv (kd|ban hang|phu trach)|nvkd|nguoi phu trach|phu trach|sale|trinh/],
+  ['addr', 'Địa chỉ', /dia chi/], ['phone', 'Điện thoại', /dien thoai|sdt|phone/]];
+function debtImport() {
+  modal('Tải file Excel công nợ', `<p class="m" style="margin-top:0">Chọn file .xlsx, .xls hoặc .csv. App tự nhận diện cột theo tiêu đề, anh/chị kiểm tra và chỉnh lại trước khi nhập. File mới sẽ thay thế file cũ.</p>
+    <input type="file" id="dbf" accept=".xlsx,.xls,.csv"><div id="dbb"></div>`, () => {
+    $('#dbf').onchange = async e => {
+      const file = e.target.files[0]; if (!file) return;
+      if (!window.XLSX) { toast('Chưa tải xong thư viện Excel, thử lại sau giây lát'); return; }
+      let wb; try { wb = XLSX.read(await file.arrayBuffer(), {type: 'array'}); } catch (err) { $('#dbb').innerHTML = '<p style="color:var(--bad)">Không đọc được file.</p>'; return; }
+      const show = sn => {
+        const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header: 1, defval: ''});
+        let h = raw.findIndex((r, i) => i < 30 && r.some(c => DEBT_F[0][2].test(norm(c)))); if (h < 0) h = 0;
+        const head = (raw[h] || []).map((c, i) => String(c).trim() || 'Cột ' + (i + 1));
+        const data = raw.slice(h + 1).filter(r => r.some(c => String(c).trim() !== ''));
+        const used = new Set(), map = {};
+        DEBT_F.forEach(([key, , re]) => { const i = head.findIndex((c, j) => !used.has(j) && re.test(norm(c))); if (i >= 0) { map[key] = i; used.add(i); } });
+        $('#dbb').innerHTML = `${wb.SheetNames.length > 1 ? `<label class="f" style="margin-top:10px">Sheet<select id="dbs">${wb.SheetNames.map(n => `<option ${n === sn ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+          <p class="m">${data.length} dòng dữ liệu (tiêu đề ở dòng ${h + 1}). Ghép cột:</p>
+          <div class="fgrid">${DEBT_F.map(([key, l]) => `<label class="f">${l}<select data-k="${key}"><option value="">— bỏ qua —</option>${head.map((c, i) => `<option value="${i}" ${map[key] === i ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`).join('')}</div>
+          <div class="ctl"><button class="btn" type="button" id="dbgo">Nhập công nợ</button></div>`;
+        if ($('#dbs')) $('#dbs').onchange = ev => show(ev.target.value);
+        $('#dbgo').onclick = () => {
+          const M = {}; document.querySelectorAll('#dbb select[data-k]').forEach(s => { if (s.value !== '') M[s.dataset.k] = +s.value; });
+          if (M.c == null) { toast('Hãy chọn cột tên khách hàng'); return; }
+          if (M.amt == null && M.tot == null) { toast('Hãy chọn cột số tiền còn nợ (hoặc số tiền hóa đơn)'); return; }
+          const g = (r, key) => M[key] == null ? '' : r[M[key]];
+          const rows = []; let skip = 0;
+          data.forEach(r => {
+            const c = String(g(r, 'c')).trim(); if (!c || /^(tong|cong|total)/.test(norm(c))) { skip++; return; }
+            const amt = M.amt != null ? numIn(g(r, 'amt')) : numIn(g(r, 'tot')) - numIn(g(r, 'paid'));
+            let ph = String(g(r, 'phone')).replace(/\D/g, ''); if (/^[1-9]\d{8}$/.test(ph)) ph = '0' + ph;
+            rows.push({id: uid(), c, code: String(g(r, 'code')).trim(), inv: String(g(r, 'inv')).trim(), date: dateOf(g(r, 'date')), due: dateOf(g(r, 'due')), amt, tdv: String(g(r, 'tdv')).trim(), addr: String(g(r, 'addr')).trim(), phone: ph});
+          });
+          S.debts = {name: file.name, at: Date.now(), rows}; save(); closeModal(); goTab('p-debt');
+          toast('Đã nhập ' + rows.length + ' dòng công nợ' + (skip ? ', bỏ qua ' + skip + ' dòng trống/tổng' : ''));
+        };
+      };
+      show(wb.SheetNames[0]);
+    };
+  });
+}
 function debtRemind(pid) {
   const p = phOf(pid); const L = S.orders.filter(o => o.pid === pid && orderDebt(o) > 0);
   const t = `Kính gửi ${p.owner || p.name},\nEm xin phép nhắc công nợ của nhà thuốc ${p.name}:\n` + L.map(o => `- Đơn ngày ${dshort(o.date)}: ${money(orderDebt(o))}${o.due ? ' (hạn ' + dshort(o.due) + ')' : ''}`).join('\n') + `\nTổng: ${money(L.reduce((s, o) => s + orderDebt(o), 0))}.\nEm cảm ơn anh/chị!${S.profile.name ? '\n' + S.profile.name : ''}`;
-  if (navigator.share) navigator.share({text: t}).catch(() => {}); else copyText(t);
+  shareOrCopy(t);
 }
 
 /* ---------- GHI CHÚ ---------- */
@@ -496,11 +602,12 @@ R['p-sum'] = function () {
   st.O.forEach(o => { const p = phOf(o.pid); const f = 1 - (o.disc || 0) / 100; phM[p.name] = (phM[p.name] || 0) + orderTotal(o); areaM[p.area || '(chưa có khu vực)'] = (areaM[p.area || '(chưa có khu vực)'] || 0) + orderTotal(o);
     o.lines.forEach(l => { const v = lineTotal(l) * f; prodM[l.name] = (prodM[l.name] || 0) + v; const g = (S.prods.find(x => x.id === l.pid) || {}).group || '(khác)'; grpM[g] = (grpM[g] || 0) + v; }); });
   const trend = []; for (let i = 5; i >= 0; i--) { const m = mAdd(sumM, -i); trend.push([mLabel(m).replace('Tháng ', 'T'), monthStats(m).rev]); }
-  const debt = S.orders.reduce((s, o) => s + orderDebt(o), 0), over = S.orders.filter(o => o.due && o.due < t && orderDebt(o) > 0);
+  const debt = S.orders.reduce((s, o) => s + orderDebt(o), 0) + debtRows().reduce((s, r) => s + r.amt, 0), over = S.orders.filter(o => o.due && o.due < t && orderDebt(o) > 0);
   const keyNo = S.ph.filter(p => (p.tier === 'A' || p.tier === 'B') && !st.buyers.has(p.id));
   const bd = upcomingBirthdays(7); const lateTodo = S.notes.filter(n => n.todo && !n.done && n.due && n.due < t);
   const notVisited = S.ph.filter(p => !S.visits.some(v => v.pid === p.id && v.done && v.date >= addDays(t, -30)));
   const alerts = [];
+  { const fr = debtRows().filter(r => r.late > 0 && (!S.debtTdv || r.tdv === S.debtTdv)); if (fr.length) alerts.push(['bad', `File công nợ${S.debtTdv ? ' (' + S.debtTdv + ')' : ''}: ${new Set(fr.map(r => r.code || r.c)).size} khách quá hạn, tổng ${moneyS(fr.reduce((s, r) => s + r.amt, 0))}`, 'p-debt']); }
   if (over.length) alerts.push(['bad', `${over.length} đơn công nợ quá hạn, tổng ${moneyS(over.reduce((s, o) => s + orderDebt(o), 0))}`, 'p-debt']);
   if (tg && sumM === ym(t) && pct < timePct) alerts.push(['warn', `Doanh số đạt ${pct}% chỉ tiêu, chậm hơn tiến độ thời gian (${timePct}%). Cần thêm ${moneyS(tg - st.rev)}.`, 'p-ord']);
   if (keyNo.length) alerts.push(['warn', `${keyNo.length} nhà thuốc hạng A/B chưa có đơn trong ${mLabel(sumM).toLowerCase()}: ${keyNo.slice(0, 4).map(p => p.name).join(', ')}${keyNo.length > 4 ? '…' : ''}`, 'p-ph']);
@@ -532,7 +639,7 @@ function copyReport() {
     '• Doanh số: ' + money(st.rev) + (tg ? ' / chỉ tiêu ' + money(tg) + ' (' + Math.round(st.rev / tg * 100) + '%)' : ''),
     '• Số đơn: ' + st.O.length + ' · NT có đơn: ' + st.buyers.size + '/' + S.ph.length,
     '• Lượt thăm: ' + st.done.length + '/' + st.V.length + ' hoàn thành',
-    '• Công nợ hiện tại: ' + money(S.orders.reduce((s, o) => s + orderDebt(o), 0)),
+    '• Công nợ hiện tại: ' + money(S.orders.reduce((s, o) => s + orderDebt(o), 0) + debtRows().reduce((s, r) => s + r.amt, 0)),
     'Top sản phẩm:', ...Object.entries(prodM).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v], i) => '  ' + (i + 1) + '. ' + k + ': ' + money(v))].join('\n');
   copyText(t);
 }
@@ -550,7 +657,7 @@ R['p-set'] = function () {
     <label class="f">Họ tên<input id="sn" value="${esc(S.profile.name)}"></label>
     <label class="f">Địa bàn phụ trách<input id="sa" value="${esc(S.profile.area)}"></label>
     <label class="f">Chỉ tiêu doanh số tháng (VNĐ)<input id="stg" inputmode="numeric" value="${S.profile.target ? Number(S.profile.target).toLocaleString('vi-VN') : ''}"></label>
-    <label class="f">Hạn thanh toán mặc định (ngày)<input id="stm" inputmode="numeric" value="${S.profile.term ?? 30}"></label>
+    <label class="f">Số ngày được nợ, quá hạn sau (mặc định 30)<input id="stm" inputmode="numeric" value="${S.profile.term ?? 30}"></label>
     <button class="btn full">Lưu thông tin</button></form></div>
   <div class="card"><h2>Sao lưu & đồng bộ dữ liệu</h2>
     <p class="m" style="margin-top:0">Dữ liệu được lưu ngay trên thiết bị này (${(size / 1024).toFixed(0)} KB). Để chuyển dữ liệu giữa máy tính và iPhone, hãy <b>Sao lưu</b> ở máy này rồi <b>Khôi phục</b> file đó ở máy kia (gửi file qua Zalo, email hoặc iCloud Drive). Nên sao lưu định kỳ mỗi tuần.</p>
@@ -561,9 +668,9 @@ R['p-set'] = function () {
   <div class="card"><h2>Xóa dữ liệu</h2><p class="m" style="margin-top:0">Xóa toàn bộ dữ liệu trên thiết bị này. Hãy sao lưu trước.</p><button class="btn ghost red" type="button" onclick="confirmTap('wipe',()=>{const th=S.theme;S=DEF();S.theme=th;save();render();toast('Đã xóa dữ liệu')})">Xóa tất cả dữ liệu</button></div>
   <p class="m" style="text-align:center">Sổ tay TDV OTC · phiên bản ${APP_VER}</p>`;
   moneyInput($('#stg'));
-  $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 0)}; save(); toast('Đã lưu'); };
+  $('#fset').onsubmit = e => { e.preventDefault(); S.profile = {name: $('#sn').value.trim(), area: $('#sa').value.trim(), target: numIn($('#stg').value), term: Math.max(0, parseInt($('#stm').value, 10) || 30)}; save(); toast('Đã lưu'); };
 };
-const APP_VER = '1.0.0';
+const APP_VER = '1.1.0';
 function backup() { S.lastBackup = Date.now(); save(); download('so-tay-tdv-otc-' + todayS() + '.json', JSON.stringify(S, null, 1), 'application/json'); render(); }
 function restore(f) {
   if (!f) return;

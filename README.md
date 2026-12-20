@@ -7,7 +7,7 @@ App hỗ trợ công việc hằng ngày của **trình dược viên kênh nhà
 - **Nhà thuốc**: hồ sơ (chủ NT, SĐT, địa chỉ, khu vực, tuyến, hạng A/B/C/D, ngày sinh), tìm kiếm và lọc, nút gọi/Zalo/bản đồ, lịch sử đơn hàng và viếng thăm, nhắc sinh nhật, nhập danh sách từ Excel.
 - **Đơn hàng**: tạo đơn từ danh mục sản phẩm (hiện CTKM khi chọn), chiết khấu từng dòng và cả đơn, trạng thái đơn, gửi đơn qua Zalo/tin nhắn, xuất Excel.
 - **Sản phẩm**: danh mục (mã, quy cách, giá, nhóm, CTKM), nhập từ Excel.
-- **Công nợ**: tự tính từ đơn chưa thanh toán đủ, tuổi nợ, nợ quá hạn, thu tiền, soạn tin nhắc nợ.
+- **Công nợ**: tải file Excel công nợ (tự nhận diện cột), lọc theo trình dược viên trong file, quá hạn mặc định sau 30 ngày kể từ ngày hóa đơn, tuổi nợ, nhắc nợ; kèm công nợ từ đơn hàng tạo trong app.
 - **Ghi chú**: ghi chú theo nhãn (phản hồi NT, đối thủ, thị trường…), việc cần làm có hạn.
 - **Tổng hợp**: doanh số tháng so với chỉ tiêu và tiến độ thời gian, độ phủ nhà thuốc, lượt thăm, top sản phẩm / nhà thuốc / khu vực / nhóm hàng, xu hướng 6 tháng, cảnh báo cần chú ý, sao chép báo cáo.
 - **Cài đặt**: thông tin TDV, chỉ tiêu tháng, sao lưu / khôi phục dữ liệu (file `.json`), giao diện sáng/tối.
